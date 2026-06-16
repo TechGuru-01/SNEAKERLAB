@@ -1,0 +1,6 @@
+{
+  "name": "SNEAKER LAB",
+  "description": "Premium footwear storefront focusing on Jordan, Dunk, and New Balance collectibles, featuring live interactive filter stacks, high-heat drops, and elegant dark mode design accents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
