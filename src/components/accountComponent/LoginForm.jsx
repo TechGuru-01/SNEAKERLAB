@@ -13,7 +13,6 @@ import SocialLogin from "../../includes/SocialLogin";
 
 export const LoginForm = ({
   onLogin,
-  onSocialLogin,
   onSwitchToSignup,
   setActivePage, // Added missing prop
   redirectTarget, // Added missing prop
@@ -97,7 +96,7 @@ export const LoginForm = ({
             <button
               type="button"
               disabled={isLoading}
-              onClick={() => loginWithGoogle({ email, name })}
+              onClick={() => loginWithGoogle()}
               className="h-11 border border-brand-grey/25 text-white hover:border-brand-accent hover:text-brand-accent focus:border-brand-accent font-bold transition-all cursor-pointer flex items-center justify-center gap-2 text-[10px] uppercase tracking-wider font-mono bg-brand-black/20 disabled:opacity-50"
             >
               <Mail size={12} />

@@ -1,9 +1,9 @@
 import express from "express";
-import { socialLogin } from "../controllers/authController.js";
+import { socialLogin } from "../controllers/socialAuthController.js";
 
-const router = express.Router();
+const authRouter = express.Router();
 
 // Maps endpoint to explicit social control validation block
-router.post("/social-login", socialLogin);
+authRouter.post("/social-login", socialLogin);
 
-export default router;
+export default authRouter;

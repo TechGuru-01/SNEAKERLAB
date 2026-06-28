@@ -39,13 +39,10 @@ export const socialLogin = async (req, res) => {
       }
     } else if (auth_provider === "facebook") {
       try {
-        // Subukang kumuha ng data diretso sa Facebook Graph API
         const fbUserData = await axios.get(
           `https://graph.facebook.com/me?fields=id,first_name,last_name,email&access_token=${token}`,
         );
         provider_id = fbUserData.data.id;
-
-        // 💡 GENERATED ID LOGIC: Kung phone account kaya walang email mula kay FB, automatic generated ID string
         email = fbUserData.data.email || `${provider_id}@facebook.com`;
         first_name = fbUserData.data.first_name || "";
         last_name = fbUserData.data.last_name || "";
@@ -53,13 +50,8 @@ export const socialLogin = async (req, res) => {
         console.warn(
           "[FB WARNING] Axios handshake failed or phone account restriction met. Activating Fallback.",
         );
-
         provider_id = bodyProviderId || (token ? token.substring(0, 15) : "");
-
-        // Kapag pumunta sa fallback dahil phone gamit, i-pilit ang generated ID format para iwas clash sa Google unique constraints
         email = `${provider_id}@facebook.com`;
-
-        // Kunin lang kung ano ang ipinasa ng frontend payload nang walang sapilitang hardcoded names
         first_name = bodyFirst || "";
         last_name = bodyLast || "";
       }
@@ -73,23 +65,19 @@ export const socialLogin = async (req, res) => {
         .json({ error: "Failed to retrieve email from provider" });
     }
 
-    // 💡 STRICT MATCHING QUERY: Mag-ma-match lang ang account kung pareho ang provider_id O KAYA pareho ang email AT provider.
-    // Pinipigilan nito na ma-detect o ma-overwrite ang Google account row mo kapag nag-login ka gamit ang Facebook.
     const userExistQuery =
-      "SELECT * FROM users WHERE provider_id = $1 OR (email = $2 AND auth_provider = $3)";
-    const userExist = await pool.query(userExistQuery, [
-      provider_id,
-      email,
-      auth_provider,
-    ]);
+      "SELECT * FROM users WHERE provider_id = $1 OR email = $2";
+    const userExist = await pool.query(userExistQuery, [provider_id, email]);
 
     let userToSession = null;
 
-    // CASE 1: EXISTING USER (Welcome Back)
     if (userExist.rows.length > 0) {
       const existingUser = userExist.rows[0];
 
-      if (existingUser.auth_provider !== auth_provider) {
+      if (
+        existingUser.auth_provider !== auth_provider ||
+        !existingUser.provider_id
+      ) {
         const updateProviderQuery = `
           UPDATE users 
           SET auth_provider = $1, provider_id = $2, first_name = $3, last_name = $4 
@@ -130,8 +118,6 @@ export const socialLogin = async (req, res) => {
       });
     }
 
-    // CASE 2: NEW USER REGISTRATION
-    // Dito na dideretso ang mga phone number FB accounts dahil magkaiba na sila ng generated email system sa Google table row mo.
     const insertUserQuery = `
       INSERT INTO users (first_name, last_name, email, auth_provider, provider_id, role, phone, address, size) 
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`;
@@ -142,7 +128,7 @@ export const socialLogin = async (req, res) => {
       email,
       auth_provider,
       provider_id,
-      "user", // Default status/role
+      "user",
       phone || null,
       address || null,
       shoeSize || null,

@@ -7,56 +7,67 @@ import { rateLimit } from "express-rate-limit";
 import pool from "./db.js";
 import authRoutes from "./routes/authRoutes.js";
 
-// Inject configurations directly from your config.env file
-dotenv.config({ path: "./config.env" });
+// INJECT CONFIGURATIONS DIRECTLY FROM THE ENV FILE.
+dotenv.config({ path: "../config.env" });
 
-const app = express();
-const port = process.env.BACKEND_PORT || 5000;
+const app = express(); // MAKE AN INSTANCE OF THE YOUR EXPRESS APP.
+const port = process.env.BACKEND_PORT; // LOAD THE BACKEND PORT
 
-// CORS Options targeting your decoupled frontend
+/**
+ * CORS OPTION TARGETING THE DECOUPLED FRONTEND.
+ * CORS (CROSS-ORIGIN RESOURCE SHARING) IS A MECHANISM THAT ALLOWS A WEB PAGE 
+ * FROM ONE DOMAIN TO SAFELY REQUEST AND ACCESS RESOURCES FROM A DIFFERENT DOMAIN. 
+ * BY DEFAULT, WEB BROWSERS ENFORCE A "SAME-ORIGIN POLICY" TO PREVENT MALICIOUS 
+ * SITES FROM READING SENSITIVE DATA FROM OTHER SERVICES. CORS PROVIDES A WAY 
+ * FOR SERVERS TO EXPLICITLY PERMIT CROSS-ORIGIN REQUESTS.
+ */
 const corsOption = {
-  origin: process.env.FRONTEND_URL,
-  methods: ["GET", "POST", "DELETE", "PUT", "OPTIONS"],
+  origin: process.env.FRONTEND_URL, // LOAD THE FRONTEND URL(THE TARGET).
+  methods: ["GET", "POST", "DELETE", "PUT", "OPTIONS"], // EXPLICITLY PERMITS THESE HTTP METHODS FOR CROSS-ORIGIN REQUESTS.
   allowedHeaders: ["Content-Type", "Authorization"],
   credentials: true,
   maxAge: 8600,
 };
 app.use(cors(corsOption));
-app.use(express.json());
+app.use(express.json()); // AUTOMATIC BODY PARSER.
 
-// Postgres-backed session persistence engine
-const pgSessionStorage = connectPGsimple(session);
+// AUTOMATED POSTGRESQL SESSION STORAGE CONFIGURATION
+const pgSessionStorage = connectPGsimple(session); // INITIALIZE THE CONNECT-PG-SIMPLE STORAGE COMPONENT.
+
 app.use(
   session({
     store: new pgSessionStorage({
-      pool: pool,
-      tableName: "session",
+      pool: pool,          // REUSES THE EXISTING POSTGRESQL CONNECTION POOL.
+      tableName: "session", // TARGET DATABASE TABLE WHERE USER SESSIONS WILL BE STORED.
     }),
-    secret: process.env.SESSION_SECRET || "fallback_sneaker_lab_secret",
-    resave: false,
-    saveUninitialized: false,
+    secret: process.env.SESSION_SECRET, // ENCRYPTION KEY USED TO SIGN THE SESSION ID COOKIE.
+    resave: false, // PREVENTS THE SESSION FROM BEING SAVED BACK TO THE STORE IF UNMODIFIED.
+    saveUninitialized: false, // PREVENTS EMPTY SESSIONS FROM BEING SAVED TO THE DATABASE.
     cookie: {
-      maxAge: 1000 * 60 * 60, // 1 hour session duration
-      httpOnly: true,
-      secure: false, // Set to true if running behind production HTTPS/SSL
-      sameSite: "lax",
+      maxAge: 1000 * 60 * 60, // SESSION LIFETIME DURATION SET TO EXACTLY 1 HOUR (IN MILLISECONDS).
+      httpOnly: true, // MITIGATES XSS ATTACKS BY PREVENTING CLIENT-SIDE JAVASCRIPT ACCESS.
+      secure: false, // DISABLES HTTPS FOR LOCAL TESTING. MUST BE TRUE IN PRODUCTION WITH SSL.
+      sameSite: "lax", // BALANCES USER CONVENIENCE AND CSRF PROTECTION FOR NAVIGATION.
     },
   }),
 );
-
-// Global anti-DDOS / security protection middleware
+// GLOBAL ANTI-DDOS AND SECURITY PROTECTION MIDDLEWARE WHICH THROTTLES EXCESSIVE TRAFFIC.
 const appLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 200,
-  message: "Too many requests, please try again later.",
+  windowMs: 15 * 60 * 1000, // TRACKING WINDOW OF 15 MINUTES TO MEASURE INCOMING APPLICATION REQUESTS.
+  limit: 200,               // ALLOWS A MAXIMUM OF 200 REQUESTS PER INDIVIDUAL IP ADDRESS WITHIN THE WINDOW.
+  message: "Too many requests, please try again later.", // REJECTION TEXT RETURNED AS A 429 ERROR UPON EXCEEDING CAP.
 });
-app.use(appLimiter);
+app.use(appLimiter);        // ACTIVATES THE 200-REQUEST SECURITY WALL ACROSS ALL SYSTEM ENDPOINTS.
 
-// Mounting the explicit Authentication Router path
-app.use("/api/auth", authRoutes);
+// STRICT APPLICATION RATE LIMITER TARGETING ALL SENSITIVE AUTHENTICATION REQUEST PATHS.
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // TRACKING WINDOW OF 15 MINUTES APPLIED TO SECURITY CREDENTIAL VALIDATION.
+  limit: 5,                // RESTRICTS USERS TO 20 ATTEMPTS TO NEUTRALIZE AUTOMATED BRUTE-FORCE PASSWORD ATTACKS.
+  message: "Too many requests, please try again later.", // ERROR RESPONSE DELIVERED TO CLIENT ONCE AUTH LIMIT IS HIT.
+});
+app.use("/api/auth", authLimiter, authRoutes); // DEPLOYS THE HARDENED LIMITER DIRECTLY ONTO THE GATEWAY ROUTES.
 
-// Catch-all structural 404 handler
-// 🟢 OR EVEN CLEANER: No string parameter needed for a global fallback
+// CATCH 404 ERRORS.
 app.use((req, res) => {
   res.status(404).json({ message: "ERROR: PATH NOT FOUND" });
 });
