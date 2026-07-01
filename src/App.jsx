@@ -1,6 +1,6 @@
 /**
  * App Scaffold Component
- * 
+ *
  * Provides the main single-page routing state, user account global session indices,
  * active shopping cart items, layout components (Header, Footer, SplashScreen),
  * and client-facing feedback notifications.
@@ -27,59 +27,31 @@ export default function App() {
   // Page Routing State
   const [activePage, setActivePage] = useState("home");
   const [accountActiveTab, setAccountActiveTab] = useState("profile");
-  
+
   // PDP State
-  const [selectedProductId, setSelectedProductId] = useState("j1-shattered-backboard");
+  const [selectedProductId, setSelectedProductId] = useState(
+    "j1-shattered-backboard",
+  );
 
   // Cart State
   const [cart, setCart] = useState([]);
 
+  // Session Hydration Loader
+  const [isAuthenticating, setIsAuthenticating] = useState(true);
+
   // User Profile, Orders and Wishlist state
   const [user, setUser] = useState({
-    isLoggedIn: true,
-    name: "Elijah Boon",
-    email: "elijahboon986@gmail.com",
+    isLoggedIn: false,
+    name: "",
+    email: "",
     shoeSize: "US 10.5",
-    phone: "+1 (555) 381-0985",
-    address: "10985 Sneaker Blvd, Portland, OR 97201",
-    membershipLevel: "SNEAKER LAB ELITE LEVEL 4",
-    joinedDate: "MARCH 2024",
-    avatar: "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-    wishlist: ["j1-chicago", "nb-9060-rain-cloud"],
-    orders: [
-      {
-        orderId: "SL-618492",
-        date: "2026-04-12",
-        items: [
-          {
-            product: PRODUCTS.find(p => p.id === "j1-chicago") || PRODUCTS[1],
-            selectedSize: "10.5",
-            quantity: 1
-          }
-        ],
-        subtotal: 850,
-        tax: 68.00,
-        shipping: 0,
-        total: 918.00,
-        status: "DELIVERED"
-      },
-      {
-        orderId: "SL-521948",
-        date: "2026-05-10",
-        items: [
-          {
-            product: PRODUCTS.find(p => p.id === "nb-9060-rain-cloud") || PRODUCTS[6],
-            selectedSize: "10.5",
-            quantity: 1
-          }
-        ],
-        subtotal: 180,
-        tax: 14.40,
-        shipping: 15,
-        total: 209.40,
-        status: "IN TRANSIT"
-      }
-    ]
+    phone: "",
+    address: "",
+    membershipLevel: "STANDARD CLIENT",
+    joinedDate: "",
+    avatar: "",
+    wishlist: [],
+    orders: [],
   });
 
   // UI Interactive States
@@ -95,8 +67,62 @@ export default function App() {
     size: null,
     colorway: null,
     maxPrice: 1000,
-    sortBy: "NEWEST FIRST"
+    sortBy: "NEWEST FIRST",
   });
+
+  // SESSION HANDLER: Re-authenticate user profile on page refresh
+  useEffect(() => {
+    const checkPersistedSession = async () => {
+      const savedToken = localStorage.getItem("token");
+
+      if (!savedToken) {
+        setIsAuthenticating(false);
+        return;
+      }
+
+      try {
+        // Exchange saved token for complete authenticated profile data
+        const response = await fetch("http://localhost:5000/api/auth/me", {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${savedToken}`,
+            "Content-Type": "application/json",
+          },
+        });
+
+        if (response.ok) {
+          const backendData = await response.json();
+
+          setUser({
+            isLoggedIn: true,
+            name: backendData.user?.name || backendData.name || "Elite Client",
+            email: backendData.user?.email || backendData.email || "",
+            shoeSize: backendData.user?.shoeSize || "US 10.5",
+            phone: backendData.user?.phone || "",
+            address: backendData.user?.address || "",
+            membershipLevel:
+              backendData.user?.membershipLevel || "SNEAKER LAB ELITE LEVEL 1",
+            joinedDate: backendData.user?.joinedDate || "CLIENT MEMBER",
+            avatar:
+              backendData.user?.avatar ||
+              "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
+            wishlist: backendData.user?.wishlist || [],
+            orders: backendData.user?.orders || [],
+          });
+        } else {
+          // Token expired or invalid -> clear bad local session tokens
+          localStorage.removeItem("token");
+          localStorage.removeItem("userRole");
+        }
+      } catch (error) {
+        console.error("Session verification pipeline crashed:", error);
+      } finally {
+        setIsAuthenticating(false);
+      }
+    };
+
+    checkPersistedSession();
+  }, []);
 
   const toggleWishlist = (product) => {
     if (!user.isLoggedIn) {
@@ -106,29 +132,29 @@ export default function App() {
     const exists = user.wishlist.includes(product.id);
     let nextWishlist;
     if (exists) {
-      nextWishlist = user.wishlist.filter(id => id !== product.id);
+      nextWishlist = user.wishlist.filter((id) => id !== product.id);
       triggerNotification(`Removed ${product.name} from favourites.`);
     } else {
       nextWishlist = [...user.wishlist, product.id];
       triggerNotification(`Saved ${product.name} inside your favourites.`);
     }
-    setUser(prev => ({ ...prev, wishlist: nextWishlist }));
+    setUser((prev) => ({ ...prev, wishlist: nextWishlist }));
   };
 
   const onCheckoutSuccess = (orderData) => {
     const newOrder = {
       orderId: orderData.orderId,
-      date: new Date().toISOString().split('T')[0],
+      date: new Date().toISOString().split("T")[0],
       items: [...cart],
       subtotal: orderData.subtotal,
       tax: orderData.tax,
       shipping: orderData.shipping,
       total: orderData.total,
-      status: "PROCESSING"
+      status: "PROCESSING",
     };
-    setUser(prev => ({
+    setUser((prev) => ({
       ...prev,
-      orders: [newOrder, ...prev.orders]
+      orders: [newOrder, ...prev.orders],
     }));
   };
 
@@ -163,15 +189,18 @@ export default function App() {
       return;
     }
     const cartId = `${product.id}-${size}`;
-    const existing = cart.find(item => item.id === cartId);
+    const existing = cart.find((item) => item.id === cartId);
     if (existing) {
       setCart(
-        cart.map(item =>
-          item.id === cartId ? { ...item, quantity: item.quantity + 1 } : item
-        )
+        cart.map((item) =>
+          item.id === cartId ? { ...item, quantity: item.quantity + 1 } : item,
+        ),
       );
     } else {
-      setCart([...cart, { id: cartId, product, selectedSize: size, quantity: 1 }]);
+      setCart([
+        ...cart,
+        { id: cartId, product, selectedSize: size, quantity: 1 },
+      ]);
     }
     triggerNotification(`Added ${product.name} (US ${size}) to your bag.`);
   };
@@ -179,19 +208,19 @@ export default function App() {
   const updateCartQty = (id, delta) => {
     setCart(
       cart
-        .map(item => {
+        .map((item) => {
           if (item.id === id) {
             const nextQty = item.quantity + delta;
             return { ...item, quantity: nextQty };
           }
           return item;
         })
-        .filter(item => item.quantity > 0)
+        .filter((item) => item.quantity > 0),
     );
   };
 
   const removeCartItem = (id, name) => {
-    setCart(cart.filter(item => item.id !== id));
+    setCart(cart.filter((item) => item.id !== id));
     triggerNotification(`Removed ${name} from your bag.`);
   };
 
@@ -199,23 +228,32 @@ export default function App() {
     return cart.reduce((acc, item) => acc + item.quantity, 0);
   }, [cart]);
 
-  // Clean the empty search token to correct navigation search hooks
+  // FIX: Changed crash-causing searchQuery("") function invocation to the correct state setter hook method
   useEffect(() => {
     if (searchQuery === " ") {
       setSearchQuery("");
     }
   }, [searchQuery]);
 
+  // Optional placeholder layout while verifying session token on initial mount
+  if (isAuthenticating) {
+    return (
+      <div className="min-h-screen bg-brand-black flex items-center justify-center font-mono text-xs tracking-widest text-brand-lightgrey/40">
+        AUTHENTICATING SECURE SESSION...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-brand-black text-brand-white selection:bg-brand-accent selection:text-white flex flex-col font-sans transition-colors duration-200">
-      
       {/* EXQUISITE BRUTALIST LAB SPLASH SCREEN COMPONENT */}
-      {showSplash && (
-        <SplashScreen onComplete={() => setShowSplash(false)} />
-      )}
+      {showSplash && <SplashScreen onComplete={() => setShowSplash(false)} />}
 
       {/* Toast Notification HUD COMPONENT */}
-      <ToastNotification message={notification} onClose={() => setNotification(null)} />
+      <ToastNotification
+        message={notification}
+        onClose={() => setNotification(null)}
+      />
 
       {/* Modular Header Navigation Component */}
       <Header
@@ -235,7 +273,6 @@ export default function App() {
 
       {/* Main Container Content */}
       <main className="flex-grow">
-        
         <AnimatePresence mode="wait">
           {/* State Page 1: HOME LANDING PAGE */}
           {activePage === "home" && (
@@ -306,12 +343,10 @@ export default function App() {
             />
           )}
         </AnimatePresence>
-
       </main>
 
       {/* FOOTER COMPONENT */}
       <Footer onTriggerNotification={triggerNotification} />
-
     </div>
   );
 }

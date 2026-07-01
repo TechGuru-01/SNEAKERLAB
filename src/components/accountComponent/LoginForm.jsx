@@ -1,24 +1,9 @@
-/**
- * LoginForm Component
- *
- * Renders the secure authentication form for Sneaker Lab clients.
- * Supports authentication via credentials (email + name) as well as
- * quick third-party social integrations (Google, Facebook).
- */
-
 import React, { useState } from "react";
 import { motion } from "motion/react";
 import { LogIn, Mail, Facebook } from "lucide-react";
 import SocialLogin from "../../includes/SocialLogin";
 
-export const LoginForm = ({
-  onLogin,
-  onSwitchToSignup,
-  setActivePage, // Added missing prop
-  redirectTarget, // Added missing prop
-  setRedirectTarget, // Added missing prop
-}) => {
-  // Fixed: Initialized with empty strings instead of hardcoded credentials
+export const LoginForm = ({ onLogin, onSwitchToSignup }) => {
   const [email, setEmail] = useState("");
   const [name, setName] = useState("");
 
@@ -28,11 +13,7 @@ export const LoginForm = ({
   };
 
   return (
-    <SocialLogin
-      setActivePage={setActivePage}
-      redirectTarget={redirectTarget}
-      setRedirectTarget={setRedirectTarget}
-    >
+    <SocialLogin onAuthSuccess={onLogin}>
       {({ loginWithGoogle, handleFacebookLogin, isLoading }) => (
         <motion.form
           key="login-form"
@@ -74,7 +55,7 @@ export const LoginForm = ({
           <div className="pt-2">
             <button
               type="submit"
-              disabled={isLoading} // Good UX: Disable button while third-party auth is loading
+              disabled={isLoading}
               className="w-full h-12 bg-white text-black hover:bg-brand-accent hover:text-white transition-all cursor-pointer font-bold flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <LogIn size={14} />
@@ -82,7 +63,6 @@ export const LoginForm = ({
             </button>
           </div>
 
-          {/* Divider Line */}
           <div className="relative flex py-2 items-center">
             <div className="flex-grow border-t border-brand-grey/25 text-white"></div>
             <span className="flex-shrink mx-4 text-[8px] text-brand-lightgrey/40 uppercase font-bold tracking-widest font-mono">
@@ -91,7 +71,6 @@ export const LoginForm = ({
             <div className="flex-grow border-t border-brand-grey/25 text-white"></div>
           </div>
 
-          {/* Third-party buttons */}
           <div className="grid grid-cols-2 gap-3">
             <button
               type="button"
@@ -105,7 +84,7 @@ export const LoginForm = ({
             <button
               type="button"
               disabled={isLoading}
-              onClick={() => handleFacebookLogin({ email, name })}
+              onClick={() => handleFacebookLogin()}
               className="h-11 border border-brand-grey/25 text-white hover:border-blue-500 hover:text-blue-400 focus:border-blue-500 font-bold transition-all cursor-pointer flex items-center justify-center gap-2 text-[10px] uppercase tracking-wider font-mono bg-brand-black/20 disabled:opacity-50"
             >
               <Facebook size={12} />

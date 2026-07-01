@@ -1,6 +1,6 @@
 /**
  * Account Page Component
- * 
+ *
  * Manages user authentication state routing, tab panels, and global
  * account session contexts. Delegates individual subpages to modular components.
  */
@@ -26,48 +26,10 @@ export const Account = ({
   toggleWishlist,
   onTriggerNotification,
   setFilters,
-  setActivePage
+  setActivePage,
 }) => {
   // Authentication Switch Mode ("login" or "signup")
   const [authMode, setAuthMode] = useState("login");
-
-  const handleLoginSubmit = ({ name, email }) => {
-    setUser(prev => ({
-      ...prev,
-      isLoggedIn: true,
-      name: name || "Elijah Boon",
-      email: email || "elijahboon986@gmail.com"
-    }));
-    onTriggerNotification(`Successfully authenticated as ${email}. Welcome back!`);
-  };
-
-  const handleSignupSubmit = ({ name, email, shoeSize, phone, address }) => {
-    setUser(prev => ({
-      ...prev,
-      isLoggedIn: true,
-      name: name,
-      email: email,
-      phone: phone,
-      address: address,
-      shoeSize: shoeSize,
-      joinedDate: new Date().toLocaleString("en-US", { month: "long", year: "numeric" }).toUpperCase()
-    }));
-    onTriggerNotification(`Welcome to Sneaker Lab, ${name}! Your custom elite profile is active.`);
-  };
-
-  const handleSocialLogin = (provider, name, email) => {
-    setUser(prev => ({
-      ...prev,
-      isLoggedIn: true,
-      name: name,
-      email: email,
-      phone: "+1 (555) 987-6543",
-      address: "123 Sneaker Bay, San Francisco, CA 94105",
-      shoeSize: "US 10.5",
-      joinedDate: new Date().toLocaleString("en-US", { month: "long", year: "numeric" }).toUpperCase()
-    }));
-    onTriggerNotification(`Successfully connected via ${provider} as ${email}. Welcome back!`);
-  };
 
   if (!user.isLoggedIn) {
     return (
@@ -76,33 +38,65 @@ export const Account = ({
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -15 }}
         transition={{ duration: 0.35 }}
-        className="max-w-md mx-auto px-6 py-16 text-left font-mono"
+        className="max-w-xl w-full mx-auto px-6 py-16 text-left font-mono"
       >
         <div className="bg-brand-darkest border border-brand-grey/20 p-8 shadow-2xl relative">
           <div className="absolute top-0 left-0 bg-brand-accent text-white px-3 py-1 text-[9px] tracking-widest font-bold uppercase">
-            {authMode === "login" ? "SECURE ACCESS ENTRY" : "ELITE CREATION SUITE"}
+            {authMode === "login"
+              ? "SECURE ACCESS ENTRY"
+              : "ELITE CREATION SUITE"}
           </div>
-          
+
           <h2 className="text-xl font-syne font-extrabold text-white mt-4 mb-2 uppercase tracking-wide">
             SNEAKER LAB PORTAL
           </h2>
           <p className="text-xs text-brand-lightgrey/60 mb-8 leading-relaxed font-sans">
-            {authMode === "login" 
+            {authMode === "login"
               ? "Authentication is required to view elite client privileges, orders receipt, and custom favourites arrays."
               : "Register your client record to build customized sneaker grails lists, pre-set release sizing, and track shipping pipelines."}
           </p>
 
           <AnimatePresence mode="wait">
             {authMode === "login" ? (
-              <LoginForm 
-                onLogin={handleLoginSubmit}
-                onSocialLogin={handleSocialLogin}
+              <LoginForm
+                onLogin={(backendData) => {
+                  // FIX: Safely parse and group backend names from response structure
+                  const combinedName =
+                    backendData.user?.first_name && backendData.user?.last_name
+                      ? `${backendData.user.first_name} ${backendData.user.last_name}`
+                      : backendData.name || "Elite Client";
+
+                  // This maps the successful API response directly into your global app state
+                  setUser({
+                    isLoggedIn: true,
+                    name: combinedName,
+                    email: backendData.user?.email || backendData.email || "",
+                    shoeSize: backendData.user?.size || "US 10.5", // FIX: Map 'size' key cleanly
+                    phone: backendData.user?.phone || "",
+                    address: backendData.user?.address || "",
+                    membershipLevel:
+                      backendData.user?.membershipLevel ||
+                      "SNEAKER LAB ELITE LEVEL 1",
+                    joinedDate: backendData.user?.created_at
+                      ? new Date(
+                          backendData.user.created_at,
+                        ).toLocaleDateString()
+                      : "NEW CLIENT",
+                    wishlist: backendData.user?.wishlist || [],
+                    orders: backendData.user?.orders || [],
+                  });
+
+                  if (typeof onTriggerNotification === "function") {
+                    onTriggerNotification(`Access Granted. Welcome back!`);
+                  }
+                }}
+                onTriggerNotification={onTriggerNotification}
                 onSwitchToSignup={() => setAuthMode("signup")}
               />
             ) : (
-              <SignupForm 
-                onSignup={handleSignupSubmit}
-                onSocialLogin={handleSocialLogin}
+              <SignupForm
+                setUser={setUser}
+                onTriggerNotification={onTriggerNotification}
                 onSwitchToLogin={() => setAuthMode("login")}
               />
             )}
@@ -112,12 +106,12 @@ export const Account = ({
     );
   }
 
-  // Tab labels
+  // Tab labels (Added safe fallback option chaining '?.' for initial arrays)
   const tabConfig = [
     { id: "profile", label: "PROFILE" },
-    { id: "orders", label: `ORDERS (${user.orders.length})` },
-    { id: "favourites", label: `FAVOURITES (${user.wishlist.length})` },
-    { id: "settings", label: "SETTINGS" }
+    { id: "orders", label: `ORDERS (${user.orders?.length || 0})` },
+    { id: "favourites", label: `FAVOURITES (${user.wishlist?.length || 0})` },
+    { id: "settings", label: "SETTINGS" },
   ];
 
   return (
@@ -131,7 +125,12 @@ export const Account = ({
     >
       {/* 1. BREADCRUMBS */}
       <div className="flex items-center gap-2 font-mono text-[10px] tracking-wider text-brand-lightgrey/40 mb-8 uppercase">
-        <button onClick={() => setActivePage("home")} className="hover:text-brand-accent transition-colors">HOME</button>
+        <button
+          onClick={() => setActivePage("home")}
+          className="hover:text-brand-accent transition-colors"
+        >
+          HOME
+        </button>
         <span>/</span>
         <span className="text-white">CLIENT PORTAL</span>
         <span>/</span>
@@ -148,17 +147,18 @@ export const Account = ({
             MY SNEAKER LAB CORE
           </h1>
         </div>
-        
+
         {/* Dynamic mini banner */}
-        <div className="font-mono text-xs text-brand-lightgrey/50 text-right shrink-0 font-sans">
+        <div className="font-mono text-xs text-brand-lightgrey/50 text-right shrink-0">
           <p className="text-white font-bold">{user.name}</p>
-          <p className="text-[10px] text-brand-accent font-bold mt-1 uppercase tracking-widest">{user.membershipLevel}</p>
+          <p className="text-[10px] text-brand-accent font-bold mt-1 uppercase tracking-widest">
+            {user.membershipLevel}
+          </p>
         </div>
       </div>
 
       {/* 3. CORE INTERACTIVE CONTAINER */}
       <div className="grid grid-cols-12 gap-10 items-start">
-        
         {/* SIDE BAR BUTTON NAVIGATION */}
         <nav className="col-span-12 md:col-span-3 flex flex-col gap-3 font-mono text-xs font-bold tracking-wider">
           {tabConfig.map((tab) => (
@@ -172,7 +172,10 @@ export const Account = ({
               }`}
             >
               <span>{tab.label}</span>
-              <ArrowRight size={12} className={`${activeTab === tab.id ? "opacity-100 translate-x-1" : "opacity-0"} transition-all`} />
+              <ArrowRight
+                size={12}
+                className={`${activeTab === tab.id ? "opacity-100 translate-x-1" : "opacity-0"} transition-all`}
+              />
             </button>
           ))}
         </nav>
@@ -180,9 +183,7 @@ export const Account = ({
         {/* TAB ACTIVE PANEL VIEWPORT */}
         <div className="col-span-12 md:col-span-9 bg-brand-darkest border border-brand-grey/15 p-6 md:p-8 min-h-[400px]">
           <AnimatePresence mode="wait">
-            {activeTab === "profile" && (
-              <AccountProfile user={user} />
-            )}
+            {activeTab === "profile" && <AccountProfile user={user} />}
 
             {activeTab === "orders" && (
               <AccountOrders
@@ -213,7 +214,6 @@ export const Account = ({
             )}
           </AnimatePresence>
         </div>
-
       </div>
     </motion.div>
   );

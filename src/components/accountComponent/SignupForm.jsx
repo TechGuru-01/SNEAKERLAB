@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { motion } from "motion/react";
 import { LogIn, Mail, Facebook } from "lucide-react";
 import SocialLogin from "../../includes/SocialLogin";
 
@@ -15,10 +14,16 @@ export const SignupForm = ({
   const [shoeSize, setShoeSize] = useState("US 10.5");
   const [phone, setPhone] = useState("");
   const [address, setAddress] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onSignup({ name, email, shoeSize, phone, address });
+    if (password !== confirmPassword) {
+      alert("Passwords do not match");
+      return;
+    }
+    onSignup({ name, email, shoeSize, phone, address, password });
   };
 
   return (
@@ -28,14 +33,9 @@ export const SignupForm = ({
       setRedirectTarget={setRedirectTarget}
     >
       {({ loginWithGoogle, handleFacebookLogin, isLoading }) => (
-        <motion.form
-          key="signup-form"
-          initial={{ opacity: 0, x: 10 }}
-          animate={{ opacity: 1, x: 0 }}
-          exit={{ opacity: 0, x: -10 }}
-          transition={{ duration: 0.2 }}
+        <form
           onSubmit={handleSubmit}
-          className="space-y-4 text-xs text-left font-mono"
+          className="space-y-4 text-xs text-left font-mono w-full"
         >
           <div>
             <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
@@ -61,6 +61,34 @@ export const SignupForm = ({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="CLIENT_EMAIL@GMAIL.COM"
+              className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
+              PASSWORD
+            </label>
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="*********"
+              className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
+              CONFIRM PASSWORD
+            </label>
+            <input
+              type="password"
+              required
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="*********"
               className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
             />
           </div>
@@ -164,7 +192,7 @@ export const SignupForm = ({
               Already registered? Authenticate Client
             </button>
           </div>
-        </motion.form>
+        </form>
       )}
     </SocialLogin>
   );
