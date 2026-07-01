@@ -1,15 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useGoogleLogin } from "@react-oauth/google";
 
-export default function SocialLogin({
-  setActivePage,
-  redirectTarget,
-  setRedirectTarget,
-  children,
-}) {
+export default function SocialLogin({ onAuthSuccess, children }) {
   const [isLoading, setIsLoading] = useState(false);
-
-  // ✅ Gagamit ng useRef para hindi mawala ang data ng user habang nag-uusap ang React at Google/Facebook
   const profileDataRef = useRef({});
 
   useEffect(() => {
@@ -48,14 +41,8 @@ export default function SocialLogin({
     localStorage.setItem("token", userToken);
     localStorage.setItem("userRole", userRole);
 
-    if (typeof setActivePage === "function") {
-      setActivePage(redirectTarget || "home");
-    } else {
-      window.location.href = "/";
-    }
-
-    if (typeof setRedirectTarget === "function") {
-      setRedirectTarget(null);
+    if (typeof onAuthSuccess === "function") {
+      onAuthSuccess(data);
     }
   };
 
@@ -86,9 +73,7 @@ export default function SocialLogin({
           alert(`Error: ${data.error || "Something went wrong"}`);
         }
       } catch (error) {
-        console.error("=== SYSTEM HANDSHAKE NETWORK ERROR ===");
-        console.error("The browser rejected connection to port 5000:", error);
-        console.error("======================================");
+        console.error(error);
         alert("Server error connecting to authentication pipeline port.");
       } finally {
         setIsLoading(false);
@@ -119,18 +104,14 @@ export default function SocialLogin({
         if (response.authResponse) {
           const accessToken = response.authResponse.accessToken;
 
-          // 💡 SAFETY MEASURE PANG-PHONE NUMBER:
-          // Bago ihagis sa backend, hihingin muna natin ang detalye ng profile sa client-side ng Facebook
           window.FB.api(
             "/me",
             { fields: "id,name,first_name,last_name,email" },
             function (userInfo) {
-              // Kung phone number ang ginamit (walang email), gumawa ng generated identifier gamit ang FB ID
               const secureEmail = userInfo.email
                 ? userInfo.email
                 : `${userInfo.id}@facebook.fallback.com`;
 
-              // I-bundle ang data kasama ang mga optional properties na galing sa parent component execution
               const enrichedProfileData = {
                 ...profileData,
                 email: secureEmail,
@@ -162,16 +143,19 @@ export default function SocialLogin({
           body: JSON.stringify({
             auth_provider: "facebook",
             token: token,
-            ...profileData, // Dito papasok ang ligtas na binuong payload natin
+            ...profileData,
           }),
         },
       );
 
       const data = await response.json();
-      if (response.ok) handleAuthSuccess(data);
-      else alert(`Error: ${data.error}`);
+      if (response.ok) {
+        handleAuthSuccess(data);
+      } else {
+        alert(`Error: ${data.error}`);
+      }
     } catch (error) {
-      console.error("Facebook pipeline connection crash:", error);
+      console.error(error);
       alert("Server response interface failure.");
     } finally {
       setIsLoading(false);
