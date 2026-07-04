@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { motion } from "motion/react";
-import { LogIn, Mail, Facebook } from "lucide-react";
+import { LogIn, Mail, Facebook, Eye, EyeOff } from "lucide-react";
 import SocialLogin from "../../includes/SocialLogin";
 
 export const LoginForm = ({ onLogin, onSwitchToSignup }) => {
-  const [email, setEmail] = useState("");
   const [name, setName] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -26,30 +27,40 @@ export const LoginForm = ({ onLogin, onSwitchToSignup }) => {
         >
           <div>
             <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
-              CLIENT EMAIL ADDRESS
+              CLIENT USERNAME
             </label>
             <input
-              type="email"
+              type="name"
               required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="YOUR_EMAIL@GMAIL.COM"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="JOHN DOE"
               className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
             />
           </div>
 
           <div>
             <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
-              FULL NAME
+              PASSWORD
             </label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="YOUR NAME"
-              className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
-            />
+            <div className="relative w-full">
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent pl-3 pr-10 text-white outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-lightgrey/40 hover:text-white transition-colors cursor-pointer"
+                tabIndex="-1"
+              >
+                {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+              </button>
+            </div>
           </div>
 
           <div className="pt-2">

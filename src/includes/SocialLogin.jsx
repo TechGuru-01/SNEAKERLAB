@@ -1,9 +1,8 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useGoogleLogin } from "@react-oauth/google";
 
 export default function SocialLogin({ onAuthSuccess, children }) {
   const [isLoading, setIsLoading] = useState(false);
-  const profileDataRef = useRef({});
 
   useEffect(() => {
     if (!document.getElementById("facebook-jssdk")) {
@@ -46,12 +45,18 @@ export default function SocialLogin({ onAuthSuccess, children }) {
     }
   };
 
-  const triggerGoogleLoginInstance = useGoogleLogin({
+  const loginWithGoogle = useGoogleLogin({
     onSuccess: async (tokenResponse) => {
       setIsLoading(true);
-      const customProfileData = profileDataRef.current || {};
-
       try {
+        const googleUserRes = await fetch(
+          "https://www.googleapis.com/oauth2/v3/userinfo",
+          {
+            headers: { Authorization: `Bearer ${tokenResponse.access_token}` },
+          },
+        );
+        const googleUser = await googleUserRes.json();
+
         const response = await fetch(
           "http://localhost:5000/api/auth/social-login",
           {
@@ -61,7 +66,8 @@ export default function SocialLogin({ onAuthSuccess, children }) {
             body: JSON.stringify({
               auth_provider: "google",
               token: tokenResponse.access_token,
-              ...customProfileData,
+              email: googleUser.email,
+              name: googleUser.name,
             }),
           },
         );
@@ -85,11 +91,7 @@ export default function SocialLogin({ onAuthSuccess, children }) {
     },
   });
 
-  const loginWithGoogle = (profileData) => {
-    profileDataRef.current = profileData;
-    triggerGoogleLoginInstance();
-  };
-
+  // ✅ FIXED: Standardized to safely accept an event or empty profile reference
   const handleFacebookLogin = (profileData) => {
     if (!window.FB) {
       alert(
@@ -97,6 +99,12 @@ export default function SocialLogin({ onAuthSuccess, children }) {
       );
       return;
     }
+
+    // If profileData is a React Event object or missing, treat it as an empty object safely
+    const dataClean =
+      (profileData && profileData.nativeEvent) || !profileData
+        ? {}
+        : profileData;
 
     setIsLoading(true);
     window.FB.login(
@@ -112,11 +120,15 @@ export default function SocialLogin({ onAuthSuccess, children }) {
                 ? userInfo.email
                 : `${userInfo.id}@facebook.fallback.com`;
 
+              // ✅ FIXED: Added optional chaining fallback (?.) so it never crashes
               const enrichedProfileData = {
-                ...profileData,
+                shoeSize: dataClean?.shoeSize || "",
+                phone: dataClean?.phone || "",
+                address: dataClean?.address || "",
                 email: secureEmail,
-                first_name: userInfo.first_name || userInfo.name || "Facebook",
-                last_name: userInfo.last_name || "User",
+                name:
+                  userInfo.name ||
+                  `${userInfo.first_name} ${userInfo.last_name}`,
                 provider_id: userInfo.id,
               };
 

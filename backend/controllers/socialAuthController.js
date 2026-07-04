@@ -10,6 +10,7 @@ export const socialLogin = async (req, res) => {
       phone,
       address,
       email: bodyEmail,
+      name: bodyName, // ✅ Captures the combined 'name' from the frontend payload
       first_name: bodyFirst,
       last_name: bodyLast,
       provider_id: bodyProviderId,
@@ -51,9 +52,17 @@ export const socialLogin = async (req, res) => {
           "[FB WARNING] Axios handshake failed or phone account restriction met. Activating Fallback.",
         );
         provider_id = bodyProviderId || (token ? token.substring(0, 15) : "");
-        email = `${provider_id}@facebook.com`;
-        first_name = bodyFirst || "";
-        last_name = bodyLast || "";
+        email = bodyEmail || `${provider_id}@facebook.com`;
+
+        // ✅ Split combined bodyName ("Elijah Boon") into First/Last if separate pieces don't exist
+        if (bodyName && !bodyFirst && !bodyLast) {
+          const parts = bodyName.trim().split(/\s+/);
+          first_name = parts[0] || "";
+          last_name = parts.slice(1).join(" ") || "";
+        } else {
+          first_name = bodyFirst || "";
+          last_name = bodyLast || "";
+        }
       }
     } else {
       return res.status(400).json({ error: "Unsupported auth provider" });
@@ -85,8 +94,8 @@ export const socialLogin = async (req, res) => {
         const updatedUser = await pool.query(updateProviderQuery, [
           auth_provider,
           provider_id,
-          first_name || existingUser.first_name,
-          last_name || existingUser.last_name,
+          first_name || existingUser.first_name || "",
+          last_name || existingUser.last_name || "",
           existingUser.id,
         ]);
 
@@ -118,20 +127,22 @@ export const socialLogin = async (req, res) => {
       });
     }
 
+    // ✅ FIXED: Replaced breakable null values with safe empty/fallback string defaults
+    // to bypass NOT NULL schema rules when handling login auto-registration.
     const insertUserQuery = `
       INSERT INTO users (first_name, last_name, email, auth_provider, provider_id, role, phone, address, size) 
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`;
 
     const newUser = await pool.query(insertUserQuery, [
-      first_name || null,
-      last_name || null,
+      first_name || "Social",
+      last_name || "User",
       email,
       auth_provider,
       provider_id,
       "user",
-      phone || null,
-      address || null,
-      shoeSize || null,
+      phone || "", // Fallback string
+      address || "", // Fallback string
+      shoeSize || "US 10", // Default size placeholder
     ]);
 
     userToSession = newUser.rows[0];

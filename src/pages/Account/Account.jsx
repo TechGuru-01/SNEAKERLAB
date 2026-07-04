@@ -31,6 +31,34 @@ export const Account = ({
   // Authentication Switch Mode ("login" or "signup")
   const [authMode, setAuthMode] = useState("login");
 
+  // ✅ NEW: Handles state synchronization for social buttons clicked inside the Signup Form
+  const handleSocialAuthSuccess = (backendData) => {
+    const combinedName =
+      backendData.user?.first_name && backendData.user?.last_name
+        ? `${backendData.user.first_name} ${backendData.user.last_name}`
+        : backendData.name || "Elite Client";
+
+    setUser({
+      isLoggedIn: true,
+      name: combinedName,
+      email: backendData.user?.email || backendData.email || "",
+      shoeSize: backendData.user?.size || "US 10.5",
+      phone: backendData.user?.phone || "",
+      address: backendData.user?.address || "",
+      membershipLevel:
+        backendData.user?.membershipLevel || "SNEAKER LAB ELITE LEVEL 1",
+      joinedDate: backendData.user?.created_at
+        ? new Date(backendData.user.created_at).toLocaleDateString()
+        : "NEW CLIENT",
+      wishlist: backendData.user?.wishlist || [],
+      orders: backendData.user?.orders || [],
+    });
+
+    if (typeof onTriggerNotification === "function") {
+      onTriggerNotification(`Access Granted. Welcome back!`);
+    }
+  };
+
   if (!user.isLoggedIn) {
     return (
       <motion.div
@@ -60,18 +88,17 @@ export const Account = ({
             {authMode === "login" ? (
               <LoginForm
                 onLogin={(backendData) => {
-                  // FIX: Safely parse and group backend names from response structure
+                  // 🔒 Completely untouched structural login state configuration
                   const combinedName =
                     backendData.user?.first_name && backendData.user?.last_name
                       ? `${backendData.user.first_name} ${backendData.user.last_name}`
                       : backendData.name || "Elite Client";
 
-                  // This maps the successful API response directly into your global app state
                   setUser({
                     isLoggedIn: true,
                     name: combinedName,
                     email: backendData.user?.email || backendData.email || "",
-                    shoeSize: backendData.user?.size || "US 10.5", // FIX: Map 'size' key cleanly
+                    shoeSize: backendData.user?.size || "US 10.5",
                     phone: backendData.user?.phone || "",
                     address: backendData.user?.address || "",
                     membershipLevel:
@@ -96,6 +123,7 @@ export const Account = ({
             ) : (
               <SignupForm
                 setUser={setUser}
+                onAuthSuccess={handleSocialAuthSuccess} // ✅ FIXED: Hooked up state receiver for social login redirection inside Signup Form
                 onTriggerNotification={onTriggerNotification}
                 onSwitchToLogin={() => setAuthMode("login")}
               />
