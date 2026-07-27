@@ -1,4 +1,4 @@
-const BACK_END_URL = import.meta.env.VITE_BACK_END_URL;
+const BACK_END_URL = import.meta.env.VITE_API_BASE_URL;
 
 /**
  * Sends form registration details to the signup endpoint.
@@ -6,31 +6,48 @@ const BACK_END_URL = import.meta.env.VITE_BACK_END_URL;
  * @returns {Object} Server parsed JSON data.
  */
 export const registerUser = async (formData) => {
-  const { name, email, shoeSize, phone, address, password } = formData || {};
+  const {
+    first_name,
+    last_name,
+    email,
+    shoeSize,
+    phone,
+    address,
+    password,
+    confirm_password
+  } = formData || {};
 
   try {
-    const response = await fetch(
-      `${BACK_END_URL}/api/auth/signup/signup-form`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({
-          provider: "credentials", // Default provider for form email/pass auth
-          name: name?.trim(),
-          email: email?.trim(),
-          phone: phone?.trim(),
-          address: address?.trim(),
-          size: shoeSize?.trim(), // Map local state variable 'shoeSize' to API 'size' key
-          password: password, // Passwords shouldn't be trimmed because spaces can be intentional
-        }),
+    const response = await fetch(`${BACK_END_URL}/api/auth/signup`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept" : "application/json",
       },
-    );
+      credentials: "include",
+      body: JSON.stringify({
+        provider: "credentials",
+        role: "user",
+        first_name: first_name?.trim(),
+        last_name: last_name?.trim(),
+        email: email?.trim(),
+        phone: phone?.trim(),
+        address: address?.trim(),
+        shoeSize: shoeSize?.trim(), // 1. Inayos ang key name papuntang 'shoeSize'
+        password: password,
+        confirm_password: confirm_password // 2. Isinama na ang confirm_password
+      }),
+    });
 
     const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.message || "Failed to create account.");
+    }
+
     return data;
   } catch (error) {
     console.error("API Error in registerUser:", error);
-    throw error; // Re-throw to let the component catch network failures
+    throw error;
   }
 };

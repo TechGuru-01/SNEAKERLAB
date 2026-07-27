@@ -1,6 +1,8 @@
 import React, { useState } from "react";
-import { LogIn, Mail, Facebook, Eye, EyeOff } from "lucide-react";
+import { LogIn, Mail, Facebook, Eye, EyeOff, AlertCircle } from "lucide-react";
 import SocialLogin from "../../includes/SocialLogin";
+import { registerUser } from "../../includes/signUpCredential";
+import validationHelper from "../../includes/validator.js";
 
 export const SignupForm = ({
   onSignup,
@@ -8,9 +10,16 @@ export const SignupForm = ({
   setActivePage,
   redirectTarget,
   setRedirectTarget,
-  onAuthSuccess, // ✅ 1. ADDED THIS PROP
+  onAuthSuccess,
+  setUser,
+  onTriggerNotification,
 }) => {
-  const [name, setName] = useState("");
+  const [errors, setErrors] = useState({});
+  const [isFormSubmitting, setIsFormSubmitting] = useState(false);
+
+  // 1. State Declarations
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
   const [shoeSize, setShoeSize] = useState("US 10.5");
   const [phone, setPhone] = useState("");
@@ -18,44 +27,51 @@ export const SignupForm = ({
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  const [passwordError, setPasswordError] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    setPasswordError("");
 
-    if (password !== confirmPassword) {
-      setPasswordError("PASSWORDS DO NOT MATCH");
+    // 2. Validation Helper Call
+    const validationErrors =
+      validationHelper(
+        firstName,
+        lastName,
+        email,
+        phone,
+        address,
+        password,
+        confirmPassword,
+      ) || {};
+
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
       return;
     }
 
-    if (password.length < 6) {
-      setPasswordError("PASSWORD MUST BE AT LEAST 6 CHARACTERS");
-      return;
-    }
-
+    setErrors({});
     setIsFormSubmitting(true);
 
     try {
-      // Execute separate file API logic
+      // 3. API Payload
       const data = await registerUser({
-        name,
+        first_name: firstName,
+        last_name: lastName,
         email,
         shoeSize,
         phone,
         address,
         password,
+        confirm_password: confirmPassword,
       });
 
       if (data && data.success) {
-        // Run successful auth context updates if required locally
         if (setUser && data.user) {
           setUser({
             isLoggedIn: true,
             provider: data.user.provider || "credentials",
-            name: data.user.name,
+            name: data.user.name || `${firstName} ${lastName}`,
             email: data.user.email,
             phone: data.user.phone,
             address: data.user.address,
@@ -65,33 +81,35 @@ export const SignupForm = ({
 
         if (onTriggerNotification) {
           onTriggerNotification(
-            `Successfully authenticated as ${data.user.email}. Welcome!`,
+            `Successfully registered as ${firstName}. Welcome!`,
           );
         }
 
-        // Execute global navigation hooks if they exist
         if (onAuthSuccess) onAuthSuccess(data.user);
       } else {
         if (onTriggerNotification) {
           onTriggerNotification(
-            `Authentication failed: ${data?.message || "Unknown error"}`,
+            `Registration failed: ${data?.message || "Unknown error"}`,
           );
         }
       }
     } catch (error) {
       if (onTriggerNotification) {
-        onTriggerNotification("Server error. Please try again later.");
+        onTriggerNotification(
+          error.message || "Server error. Please try again later.",
+        );
       }
     } finally {
       setIsFormSubmitting(false);
     }
   };
+
   return (
     <SocialLogin
       setActivePage={setActivePage}
       redirectTarget={redirectTarget}
       setRedirectTarget={setRedirectTarget}
-      onAuthSuccess={onAuthSuccess} // ✅ 2. PASSED IT DOWN HERE
+      onAuthSuccess={onAuthSuccess}
     >
       {({ loginWithGoogle, handleFacebookLogin, isLoading }) => (
         <div className="w-full max-w-4xl mx-auto px-6 py-8">
@@ -99,95 +117,81 @@ export const SignupForm = ({
             onSubmit={handleSubmit}
             className="space-y-5 text-xs text-left font-mono w-full"
           >
-            {passwordError && (
-              <div className="p-3 bg-red-900/20 border border-red-500 text-red-400 text-[10px] font-bold uppercase tracking-wider transition-all">
-                ⚠️ {passwordError}
-              </div>
-            )}
-
-            {/* Primary Details Row */}
+            {/* Split Name Row (FIRST NAME & LAST NAME) */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              {/* FIRST NAME */}
               <div>
                 <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
-                  FULL NAME
+                  FIRST NAME
                 </label>
                 <input
                   type="text"
-                  required
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  placeholder="ENTER FULL NAME"
-                  className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
+                  value={firstName}
+                  onChange={(e) => setFirstName(e.target.value)}
+                  placeholder="ENTER FIRST NAME"
+                  className={`w-full h-11 bg-brand-black border px-3 text-white outline-none transition-colors ${
+                    errors.firstName || errors.first_name || errors.name
+                      ? "border-red-500"
+                      : "border-brand-grey focus:border-brand-accent"
+                  }`}
                 />
+                {(errors.firstName || errors.first_name || errors.name) && (
+                  <p className="mt-1 text-red-500 text-[11px] font-medium flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>
+                      {errors.firstName || errors.first_name || errors.name}
+                    </span>
+                  </p>
+                )}
               </div>
 
+              {/* LAST NAME */}
               <div>
                 <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
-                  EMAIL ADDRESS
+                  LAST NAME
                 </label>
                 <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="ENTER EMAIL ADDRESS"
-                  className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
+                  type="text"
+                  value={lastName}
+                  onChange={(e) => setLastName(e.target.value)}
+                  placeholder="ENTER LAST NAME"
+                  className={`w-full h-11 bg-brand-black border px-3 text-white outline-none transition-colors ${
+                    errors.lastName || errors.last_name
+                      ? "border-red-500"
+                      : "border-brand-grey focus:border-brand-accent"
+                  }`}
                 />
+                {(errors.lastName || errors.last_name) && (
+                  <p className="mt-1 text-red-500 text-[11px] font-medium flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errors.lastName || errors.last_name}</span>
+                  </p>
+                )}
               </div>
             </div>
 
-            {/* Password Field */}
+            {/* Email Address */}
             <div>
               <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
-                PASSWORD
+                EMAIL ADDRESS
               </label>
-              <div className="relative w-full">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent pl-3 pr-10 text-white outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-lightgrey/40 hover:text-white transition-colors cursor-pointer"
-                  tabIndex="-1"
-                >
-                  {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
-                </button>
-              </div>
-            </div>
-
-            {/* Confirm Password Field */}
-            <div>
-              <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
-                CONFIRM PASSWORD
-              </label>
-              <div className="relative w-full">
-                <input
-                  type={showConfirmPassword ? "text" : "password"}
-                  required
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent pl-3 pr-10 text-white outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-lightgrey/40 hover:text-white transition-colors cursor-pointer"
-                  tabIndex="-1"
-                >
-                  {showConfirmPassword ? (
-                    <EyeOff size={14} />
-                  ) : (
-                    <Eye size={14} />
-                  )}
-                </button>
-              </div>
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="ENTER EMAIL ADDRESS"
+                className={`w-full h-11 bg-brand-black border px-3 text-white outline-none transition-colors ${
+                  errors.email
+                    ? "border-red-500"
+                    : "border-brand-grey focus:border-brand-accent"
+                }`}
+              />
+              {errors.email && (
+                <p className="mt-1 text-red-500 text-[11px] font-medium flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{errors.email}</span>
+                </p>
+              )}
             </div>
 
             {/* Preferences Row */}
@@ -223,8 +227,18 @@ export const SignupForm = ({
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="+1 (555) 000-0000"
-                  className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
+                  className={`w-full h-11 bg-brand-black border px-3 text-white outline-none transition-colors ${
+                    errors.phone
+                      ? "border-red-500"
+                      : "border-brand-grey focus:border-brand-accent"
+                  }`}
                 />
+                {errors.phone && (
+                  <p className="mt-1 text-red-500 text-[11px] font-medium flex items-center gap-1">
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{errors.phone}</span>
+                  </p>
+                )}
               </div>
             </div>
 
@@ -238,19 +252,101 @@ export const SignupForm = ({
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="ENTER DELIVERY BASE"
-                className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
+                className={`w-full h-11 bg-brand-black border px-3 text-white outline-none transition-colors ${
+                  errors.address
+                    ? "border-red-500"
+                    : "border-brand-grey focus:border-brand-accent"
+                }`}
               />
+              {errors.address && (
+                <p className="mt-1 text-red-500 text-[11px] font-medium flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{errors.address}</span>
+                </p>
+              )}
+            </div>
+
+            {/* Password Field */}
+            <div>
+              <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
+                PASSWORD
+              </label>
+              <div className="relative w-full">
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className={`w-full h-11 bg-brand-black border pl-3 pr-10 text-white outline-none transition-colors ${
+                    errors.password
+                      ? "border-red-500"
+                      : "border-brand-grey focus:border-brand-accent"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-lightgrey/40 hover:text-white transition-colors cursor-pointer"
+                  tabIndex="-1"
+                >
+                  {showPassword ? <EyeOff size={14} /> : <Eye size={14} />}
+                </button>
+              </div>
+              {errors.password && (
+                <p className="mt-1 text-red-500 text-[11px] font-medium flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{errors.password}</span>
+                </p>
+              )}
+            </div>
+
+            {/* Confirm Password Field */}
+            <div>
+              <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
+                CONFIRM PASSWORD
+              </label>
+              <div className="relative w-full">
+                <input
+                  type={showConfirmPassword ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className={`w-full h-11 bg-brand-black border pl-3 pr-10 text-white outline-none transition-colors ${
+                    errors.confirmPassword
+                      ? "border-red-500"
+                      : "border-brand-grey focus:border-brand-accent"
+                  }`}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-lightgrey/40 hover:text-white transition-colors cursor-pointer"
+                  tabIndex="-1"
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff size={14} />
+                  ) : (
+                    <Eye size={14} />
+                  )}
+                </button>
+              </div>
+              {errors.confirmPassword && (
+                <p className="mt-1 text-red-500 text-[11px] font-medium flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  <span>{errors.confirmPassword}</span>
+                </p>
+              )}
             </div>
 
             {/* Submit */}
             <div className="pt-2">
               <button
                 type="submit"
-                disabled={isLoading}
+                disabled={isLoading || isFormSubmitting}
                 className="w-full h-12 bg-white text-black hover:bg-brand-accent hover:text-white transition-all disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer font-bold flex items-center justify-center gap-2"
               >
                 <LogIn size={14} />
-                CREATE & AUTHENTICATE
+                {isFormSubmitting ? "PROCESSING..." : "CREATE & AUTHENTICATE"}
               </button>
             </div>
 
@@ -267,7 +363,7 @@ export const SignupForm = ({
             <div className="grid grid-cols-2 gap-5">
               <button
                 type="button"
-                disabled={isLoading}
+                disabled={isLoading || isFormSubmitting}
                 onClick={loginWithGoogle}
                 className="h-11 border border-brand-grey/25 text-white hover:border-brand-accent hover:text-brand-accent focus:border-brand-accent font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2 text-[10px] uppercase tracking-wider font-mono bg-brand-black/20"
               >
@@ -276,7 +372,7 @@ export const SignupForm = ({
               </button>
               <button
                 type="button"
-                disabled={isLoading}
+                disabled={isLoading || isFormSubmitting}
                 onClick={handleFacebookLogin}
                 className="h-11 border border-brand-grey/25 text-white hover:border-blue-500 hover:text-blue-400 focus:border-blue-500 font-bold transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2 text-[10px] uppercase tracking-wider font-mono bg-brand-black/20"
               >
