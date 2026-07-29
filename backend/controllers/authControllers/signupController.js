@@ -1,5 +1,10 @@
-import pool from "../db.js";
+import pool from "../../db.js";
 import bcrypt from "bcrypt";
+import { createRequire } from "module";
+
+// Safe JSON loading for ESM in Node.js v24+
+const require = createRequire(import.meta.url);
+const disposableDomains = require("disposable-email-domains");
 
 export const signupCredentials = async (req, res) => {
   try {
@@ -28,7 +33,7 @@ export const signupCredentials = async (req, res) => {
     const cleanFirstName = first_name ? String(first_name).trim() : "";
     const cleanLastName = last_name ? String(last_name).trim() : "";
     const cleanEmail = email ? String(email).trim().toLowerCase() : "";
-    const cleanPhone = phone ? String(phone).trim() : "";
+    const cleanPhone = phone ? phone.trim() : "";
     const cleanAddress = address ? String(address).trim() : "";
     const cleanShoeSize = shoeSize ? String(shoeSize).trim() : "10.5";
 
@@ -42,14 +47,33 @@ export const signupCredentials = async (req, res) => {
     ) {
       return res.status(400).json({
         success: false,
-        message: "Please fill in all required Fields",
+        message: "Please fill in all required fields.",
       });
     }
 
     if (password !== confirm_password) {
       return res.status(400).json({
         success: false,
-        message: "Passwords do not match",
+        message: "Passwords do not match.",
+      });
+    }
+
+   
+    const domain = cleanEmail.split("@")[1];
+
+    const myCustomBlacklist = [
+      "candaba.com",
+      "guerrillamail.biz",
+      "tempmail.net",
+    ];
+
+    if (
+      domain &&
+      (disposableDomains.includes(domain) || myCustomBlacklist.includes(domain))
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: "Temporary/disposable email addresses are not allowed.",
       });
     }
 
@@ -76,7 +100,6 @@ export const signupCredentials = async (req, res) => {
       cleanRole,
     ]);
 
-    // Sa pg, nakatabi ang returned rows sa result.rows[0]
     const newUser = result.rows[0];
 
     return res.status(201).json({
@@ -87,7 +110,6 @@ export const signupCredentials = async (req, res) => {
   } catch (error) {
     console.error("Signup error:", error);
 
-    // 23505 ang error code ni Postgres para sa duplicate email/unique key
     if (error.code === "23505") {
       return res.status(409).json({
         success: false,
@@ -100,4 +122,4 @@ export const signupCredentials = async (req, res) => {
       message: error.message || "Internal server error.",
     });
   }
-};
+}; 

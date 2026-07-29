@@ -1,8 +1,8 @@
 import React, { useState } from "react";
 import { LogIn, Mail, Facebook, Eye, EyeOff, AlertCircle } from "lucide-react";
-import SocialLogin from "../../includes/SocialLogin";
-import { registerUser } from "../../includes/signUpCredential";
-import validationHelper from "../../includes/validator.js";
+import SocialLogin from "../../includes/auth/SocialLogin.jsx";
+import { registerUser } from "../../includes/auth/signUpCredential.jsx";
+import signupValidationHelper from "../../includes/auth/signUpValidator.js";
 
 export const SignupForm = ({
   onSignup,
@@ -35,7 +35,7 @@ export const SignupForm = ({
 
     // 2. Validation Helper Call
     const validationErrors =
-      validationHelper(
+      signupValidationHelper(
         firstName,
         lastName,
         email,
@@ -99,8 +99,7 @@ export const SignupForm = ({
           error.message || "Server error. Please try again later.",
         );
       }
-    } finally {
-      setIsFormSubmitting(false);
+    } 
     }
   };
 
@@ -385,7 +384,6 @@ export const SignupForm = ({
             <div className="text-center pt-2">
               <button
                 type="button"
-                onClick={onSwitchToLogin}
                 className="text-[10px] text-brand-accent hover:underline font-bold uppercase tracking-wider cursor-pointer"
               >
                 Already registered? Authenticate Client

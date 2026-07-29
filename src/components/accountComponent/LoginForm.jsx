@@ -1,16 +1,42 @@
 import React, { useState } from "react";
 import { motion } from "motion/react";
 import { LogIn, Mail, Facebook, Eye, EyeOff } from "lucide-react";
-import SocialLogin from "../../includes/SocialLogin";
+import SocialLogin from "../../includes/auth/SocialLogin";
+import { loginUser } from "../../includes/auth/LoginCredentials";
+import loginValidationHelper from "../../includes/auth/LoginValidator";
+import { object } from "motion/react-client";
 
 export const LoginForm = ({ onLogin, onSwitchToSignup }) => {
-  const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [errors, setErrors] = useState({});
+  const [isFormSubmitting, setIsFormSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    onLogin({ name, email });
+    const validationErrors = loginValidationHelper(username, password) || {};
+    if (Object.keys(validationErrors).length > 0) {
+      setErrors(validationErrors);
+      return;
+    }
+    setErrors({});
+    setIsFormSubmitting(true);
+
+    try {
+      const data = await loginUser({
+        username: username,
+        password: password,
+      });
+    } catch (error) {
+      if (onTriggerNotification) {
+        onTriggerNotification(
+          error.message || "Server error. Please try again later.",
+        );
+      }
+    } finally {
+      setIsFormSubmitting(false);
+    }
   };
 
   return (

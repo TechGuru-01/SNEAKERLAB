@@ -1,4 +1,4 @@
-import pool from "../db.js";
+import pool from "../../db.js";
 import axios from "axios";
 
 export const socialLogin = async (req, res) => {
@@ -10,7 +10,7 @@ export const socialLogin = async (req, res) => {
       phone,
       address,
       email: bodyEmail,
-      name: bodyName, // ✅ Captures the combined 'name' from the frontend payload
+      name: bodyName,
       first_name: bodyFirst,
       last_name: bodyLast,
       provider_id: bodyProviderId,
@@ -24,6 +24,7 @@ export const socialLogin = async (req, res) => {
     let last_name = "";
     let email = "";
     let provider_id = "";
+    let userPhone = phone || "";
 
     if (auth_provider === "google") {
       try {
@@ -44,17 +45,29 @@ export const socialLogin = async (req, res) => {
           `https://graph.facebook.com/me?fields=id,first_name,last_name,email&access_token=${token}`,
         );
         provider_id = fbUserData.data.id;
-        email = fbUserData.data.email || `${provider_id}@facebook.com`;
         first_name = fbUserData.data.first_name || "";
         last_name = fbUserData.data.last_name || "";
-      } catch (fbErr) {
-        console.warn(
-          "[FB WARNING] Axios handshake failed or phone account restriction met. Activating Fallback.",
-        );
-        provider_id = bodyProviderId || (token ? token.substring(0, 15) : "");
-        email = bodyEmail || `${provider_id}@facebook.com`;
 
-        // ✅ Split combined bodyName ("Elijah Boon") into First/Last if separate pieces don't exist
+        if (fbUserData.data.email) {
+          email = fbUserData.data.email;
+        } else if (userPhone) {
+          email = `${userPhone.replace(/[^0-9]/g, "")}@mobile.facebook.com`;
+        } else {
+          email = `${provider_id}@facebook.com`;
+        }
+      } catch (fbErr) {
+        provider_id =
+          bodyProviderId ||
+          (token ? token.substring(0, 15) : `fb_${Date.now()}`);
+
+        if (bodyEmail) {
+          email = bodyEmail;
+        } else if (userPhone) {
+          email = `${userPhone.replace(/[^0-9]/g, "")}@mobile.facebook.com`;
+        } else {
+          email = `${provider_id}@facebook.com`;
+        }
+
         if (bodyName && !bodyFirst && !bodyLast) {
           const parts = bodyName.trim().split(/\s+/);
           first_name = parts[0] || "";
@@ -69,44 +82,21 @@ export const socialLogin = async (req, res) => {
     }
 
     if (!email) {
-      return res
-        .status(400)
-        .json({ error: "Failed to retrieve email from provider" });
+      email = `user_${Date.now()}_${Math.floor(Math.random() * 1000)}@social.com`;
     }
 
     const userExistQuery =
-      "SELECT * FROM users WHERE provider_id = $1 OR email = $2";
-    const userExist = await pool.query(userExistQuery, [provider_id, email]);
+      "SELECT * FROM users WHERE auth_provider = $1 AND (provider_id = $2 OR email = $3)";
+    const userExist = await pool.query(userExistQuery, [
+      auth_provider,
+      provider_id,
+      email,
+    ]);
 
     let userToSession = null;
 
     if (userExist.rows.length > 0) {
-      const existingUser = userExist.rows[0];
-
-      if (
-        existingUser.auth_provider !== auth_provider ||
-        !existingUser.provider_id
-      ) {
-        const updateProviderQuery = `
-          UPDATE users 
-          SET auth_provider = $1, provider_id = $2, first_name = $3, last_name = $4 
-          WHERE id = $5 RETURNING *`;
-        const updatedUser = await pool.query(updateProviderQuery, [
-          auth_provider,
-          provider_id,
-          first_name || existingUser.first_name || "",
-          last_name || existingUser.last_name || "",
-          existingUser.id,
-        ]);
-
-        userToSession = updatedUser.rows[0];
-        console.log(
-          `[LOGIN-PROVIDER-LINK] User switched to ${auth_provider}: ${email}`,
-        );
-      } else {
-        userToSession = existingUser;
-        console.log(`[LOGIN] User connected via ${auth_provider}: ${email}`);
-      }
+      userToSession = userExist.rows[0];
 
       req.session.userId = userToSession.id;
       req.session.email = userToSession.email;
@@ -127,28 +117,43 @@ export const socialLogin = async (req, res) => {
       });
     }
 
-    // ✅ FIXED: Replaced breakable null values with safe empty/fallback string defaults
-    // to bypass NOT NULL schema rules when handling login auto-registration.
     const insertUserQuery = `
       INSERT INTO users (first_name, last_name, email, auth_provider, provider_id, role, phone, address, size) 
       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING *`;
 
-    const newUser = await pool.query(insertUserQuery, [
-      first_name || "Social",
-      last_name || "User",
-      email,
-      auth_provider,
-      provider_id,
-      "user",
-      phone || "", // Fallback string
-      address || "", // Fallback string
-      shoeSize || "US 10", // Default size placeholder
-    ]);
+    let newUser;
+    try {
+      newUser = await pool.query(insertUserQuery, [
+        first_name || "Social",
+        last_name || "User",
+        email,
+        auth_provider,
+        provider_id,
+        "user",
+        userPhone,
+        address || "",
+        shoeSize || "US 10",
+      ]);
+    } catch (insertErr) {
+      if (insertErr.code === "23505") {
+        const uniqueEmail = `${email.split("@")[0]}_${auth_provider}_${Date.now()}@${email.split("@")[1] || "social.com"}`;
+        newUser = await pool.query(insertUserQuery, [
+          first_name || "Social",
+          last_name || "User",
+          uniqueEmail,
+          auth_provider,
+          provider_id,
+          "user",
+          userPhone,
+          address || "",
+          shoeSize || "US 10",
+        ]);
+      } else {
+        throw insertErr;
+      }
+    }
 
     userToSession = newUser.rows[0];
-    console.log(
-      `[REGISTER] New account created via ${auth_provider}: ${email}`,
-    );
 
     req.session.userId = userToSession.id;
     req.session.email = userToSession.email;
@@ -168,10 +173,6 @@ export const socialLogin = async (req, res) => {
       });
     });
   } catch (error) {
-    console.log("\n====== BACKEND ERROR DETECTED ======");
-    console.error("MESSAGE:", error.message);
-    console.log("====================================\n");
-
     if (!res.headersSent) {
       return res
         .status(500)
@@ -179,3 +180,4 @@ export const socialLogin = async (req, res) => {
     }
   }
 };
+  

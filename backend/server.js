@@ -8,6 +8,7 @@ import pool from "./db.js";
 import authRoutes from "./routes/authRoutes.js";
 import path from "path";
 import { fileURLToPath } from "url";
+import { expressjwt } from "express-jwt";
 
 // INJECT CONFIGURATIONS DIRECTLY FROM THE ENV FILE.
 const __filename = fileURLToPath(import.meta.url);
@@ -17,7 +18,7 @@ const __dirname = path.dirname(__filename);
 dotenv.config({ path: path.resolve(__dirname, "../.env") });
 
 const app = express(); // MAKE AN INSTANCE OF THE YOUR EXPRESS APP.
-const port = process.env.BACKEND_PORT; // LOAD THE BACKEND PORT
+const port = process.env.BACKEND_PORT; // LOAD THE BACKEND PORT.
 
 /**
  * CORS OPTION TARGETING THE DECOUPLED FRONTEND.
@@ -36,6 +37,11 @@ const corsOption = {
 };
 app.use(cors(corsOption));
 app.use(express.json()); // AUTOMATIC BODY PARSER.
+
+const checkJwt = expressjwt({
+  secret: "your_super_secret_key",
+  algorithms: ["HS256"],
+});
 
 // AUTOMATED POSTGRESQL SESSION STORAGE CONFIGURATION
 const pgSessionStorage = connectPGsimple(session); // INITIALIZE THE CONNECT-PG-SIMPLE STORAGE COMPONENT.

@@ -33,7 +33,7 @@ export const registerUser = async (formData) => {
         email: email?.trim(),
         phone: phone?.trim(),
         address: address?.trim(),
-        shoeSize: shoeSize?.trim(), // 1. Inayos ang key name papuntang 'shoeSize'
+        shoeSize: shoeSize?.trim(), 
         password: password,
         confirm_password: confirm_password // 2. Isinama na ang confirm_password
       }),
