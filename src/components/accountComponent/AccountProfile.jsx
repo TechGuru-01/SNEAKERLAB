@@ -1,15 +1,53 @@
-/**
- * AccountProfile Component
- * 
- * Renders the Client Identity Record overview, showing member level,
- * order count stats, wishlist counters, and detailed configuration parameters.
- */
-
-import React from "react";
-import { Award, Package, Heart } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Loader2 } from "lucide-react";
 import { motion } from "motion/react";
+import { accountDetails } from "../../includes/profileServices/accountCredentials";
 
-export const AccountProfile = ({ user }) => {
+export const AccountProfile = () => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    const fetchUserData = async () => {
+      try {
+        setLoading(true);
+        const data = await accountDetails();
+        setUser(data.user || data);
+      } catch (err) {
+        setError(err.message || "Failed to load profile details.");
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchUserData();
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center p-12 text-brand-accent">
+        <Loader2 className="animate-spin mr-2" size={24} />
+        <span className="font-mono text-xs uppercase tracking-widest text-white">
+          Loading Client Record...
+        </span>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="p-4 border border-red-500/30 bg-red-500/10 text-red-400 font-mono text-xs">
+        {error}
+      </div>
+    );
+  }
+
+  // Client Full Name fallback
+  const clientName =
+    user?.name ||
+    `${user?.first_name || ""} ${user?.last_name || ""}`.trim();
+
   return (
     <motion.div
       key="profile-tab"
@@ -23,54 +61,64 @@ export const AccountProfile = ({ user }) => {
           Client Identity Record
         </h2>
         <p className="text-xs text-brand-lightgrey/60 leading-relaxed font-mono">
-          Overview of credentials and membership status. Locked in Secure Preview environment.
+          Overview of credentials and membership status. Locked in Secure
+          Preview environment.
         </p>
       </div>
 
-      {/* Grid stats cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="border border-brand-grey/20 p-5 bg-brand-black/40 font-mono">
-          <Award className="text-brand-accent mb-2" size={20} />
-          <span className="block text-[9px] text-brand-lightgrey/40 uppercase tracking-widest mb-1">MEMBER STATUS</span>
-          <span className="block text-[11px] text-white font-extrabold uppercase tracking-wide">ELITE LEVEL 4</span>
-        </div>
-        <div className="border border-brand-grey/20 p-5 bg-brand-black/40 font-mono">
-          <Package className="text-brand-accent mb-2" size={20} />
-          <span className="block text-[9px] text-brand-lightgrey/40 uppercase tracking-widest mb-1">TOTAL ORDERS</span>
-          <span className="block text-[11px] text-white font-extrabold tracking-wide">{user.orders.length} ACTIVE</span>
-        </div>
-        <div className="border border-brand-grey/20 p-5 bg-brand-black/40 font-mono">
-          <Heart className="text-brand-accent mb-2" size={20} />
-          <span className="block text-[9px] text-brand-lightgrey/40 uppercase tracking-widest mb-1">FAVOURITES</span>
-          <span className="block text-[11px] text-white font-extrabold tracking-wide">{user.wishlist.length} SNEAKERS</span>
-        </div>
-      </div>
-
-      {/* Identity table */}
+      {/* Credentials Table */}
       <div className="border border-brand-grey/25 divide-y divide-brand-grey/20 font-mono text-xs font-sans">
         <div className="grid grid-cols-12 p-4">
-          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">CLIENT NAME</span>
-          <span className="col-span-8 text-white font-medium">{user.name}</span>
+          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">
+            CLIENT NAME
+          </span>
+          <span className="col-span-8 text-white font-medium">
+            {clientName}
+          </span>
         </div>
         <div className="grid grid-cols-12 p-4">
-          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">EMAIL ADDRESS</span>
-          <span className="col-span-8 text-white font-medium">{user.email}</span>
+          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">
+            EMAIL ADDRESS
+          </span>
+          <span className="col-span-8 text-white font-medium">
+            {user?.email || "Not Configured"}
+          </span>
         </div>
         <div className="grid grid-cols-12 p-4">
-          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">CONTACT PHONE</span>
-          <span className="col-span-8 text-white font-medium">{user.phone || "Not Configured"}</span>
+          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">
+            CONTACT PHONE
+          </span>
+          <span className="col-span-8 text-white font-medium">
+            {user?.phone || "Not Configured"}
+          </span>
         </div>
         <div className="grid grid-cols-12 p-4">
-          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">PREFERRED SHIELDED SIZE</span>
-          <span className="col-span-8 text-brand-accent font-extrabold">{user.shoeSize || "US 10.5"}</span>
+          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">
+            PREFERRED SHIELDED SIZE
+          </span>
+          <span className="col-span-8 text-brand-accent font-extrabold">
+            {user?.shoeSize || user?.size || "Not Configured"}
+          </span>
         </div>
         <div className="grid grid-cols-12 p-4">
-          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">SHIPPING BASE</span>
-          <span className="col-span-8 text-white font-medium leading-relaxed">{user.address || "Not Configured"}</span>
+          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">
+            SHIPPING BASE
+          </span>
+          <span className="col-span-8 text-white font-medium leading-relaxed">
+            {user?.address || "Not Configured"}
+          </span>
         </div>
         <div className="grid grid-cols-12 p-4">
-          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">CLIENT SINCE</span>
-          <span className="col-span-8 text-white font-medium">{user.joinedDate}</span>
+          <span className="col-span-4 text-brand-lightgrey/30 uppercase font-bold">
+            CLIENT SINCE
+          </span>
+          <span className="col-span-8 text-white font-medium">
+            {user?.joinedDate || user?.created_at || user?.date
+              ? new Date(
+                  user.joinedDate || user.created_at || user.date,
+                ).toLocaleDateString()
+              : "N/A"}
+          </span>
         </div>
       </div>
     </motion.div>

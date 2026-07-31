@@ -1,10 +1,5 @@
 const BACK_END_URL = import.meta.env.VITE_API_BASE_URL;
 
-/**
- * Sends form registration details to the signup endpoint.
- * @param {Object} formData - Form input fields collected from the UI.
- * @returns {Object} Server parsed JSON data.
- */
 export const registerUser = async (formData) => {
   const {
     first_name,
@@ -14,7 +9,7 @@ export const registerUser = async (formData) => {
     phone,
     address,
     password,
-    confirm_password
+    confirm_password,
   } = formData || {};
 
   try {
@@ -22,7 +17,7 @@ export const registerUser = async (formData) => {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Accept" : "application/json",
+        "Accept": "application/json",
       },
       credentials: "include",
       body: JSON.stringify({
@@ -33,16 +28,20 @@ export const registerUser = async (formData) => {
         email: email?.trim(),
         phone: phone?.trim(),
         address: address?.trim(),
-        shoeSize: shoeSize?.trim(), 
+        shoeSize: shoeSize?.trim(),
         password: password,
-        confirm_password: confirm_password // 2. Isinama na ang confirm_password
+        confirm_password: confirm_password,
       }),
     });
 
     const data = await response.json();
 
     if (!response.ok) {
-      throw new Error(data.message || "Failed to create account.");
+      const err = new Error(
+        data.message || data.error || "Failed to create account.",
+      );
+      err.data = data;
+      throw err;
     }
 
     return data;

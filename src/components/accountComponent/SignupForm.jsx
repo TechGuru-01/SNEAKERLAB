@@ -1,8 +1,9 @@
 import React, { useState } from "react";
 import { LogIn, Mail, Facebook, Eye, EyeOff, AlertCircle } from "lucide-react";
-import SocialLogin from "../../includes/auth/SocialLogin.jsx";
-import { registerUser } from "../../includes/auth/signUpCredential.jsx";
-import signupValidationHelper from "../../includes/auth/signUpValidator.js";
+import SocialLogin from "../../includes/authServices/SocialLogin.jsx";
+import {registerUser} from "../../includes/authServices/signUpCredential.js";
+import signupValidationHelper from "../../includes/authServices/signUpValidator.js";
+import parseBackendErrors from "../../includes/authServices/signupBackendValidation.js";
 
 export const SignupForm = ({
   onSignup,
@@ -17,7 +18,6 @@ export const SignupForm = ({
   const [errors, setErrors] = useState({});
   const [isFormSubmitting, setIsFormSubmitting] = useState(false);
 
-  // 1. State Declarations
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [email, setEmail] = useState("");
@@ -33,7 +33,6 @@ export const SignupForm = ({
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    // 2. Validation Helper Call
     const validationErrors =
       signupValidationHelper(
         firstName,
@@ -54,7 +53,6 @@ export const SignupForm = ({
     setIsFormSubmitting(true);
 
     try {
-      // 3. API Payload
       const data = await registerUser({
         first_name: firstName,
         last_name: lastName,
@@ -66,7 +64,7 @@ export const SignupForm = ({
         confirm_password: confirmPassword,
       });
 
-      if (data && data.success) {
+      if (data && (data.success || data.user)) {
         if (setUser && data.user) {
           setUser({
             isLoggedIn: true,
@@ -87,19 +85,14 @@ export const SignupForm = ({
 
         if (onAuthSuccess) onAuthSuccess(data.user);
       } else {
-        if (onTriggerNotification) {
-          onTriggerNotification(
-            `Registration failed: ${data?.message || "Unknown error"}`,
-          );
-        }
+        const backendErrors = parseBackendErrors(data);
+        setErrors(backendErrors);
       }
     } catch (error) {
-      if (onTriggerNotification) {
-        onTriggerNotification(
-          error.message || "Server error. Please try again later.",
-        );
-      }
-    } 
+      const backendErrors = parseBackendErrors(error);
+      setErrors(backendErrors);
+    } finally {
+      setIsFormSubmitting(false);
     }
   };
 
@@ -116,7 +109,13 @@ export const SignupForm = ({
             onSubmit={handleSubmit}
             className="space-y-5 text-xs text-left font-mono w-full"
           >
-            {/* Split Name Row (FIRST NAME & LAST NAME) */}
+            {errors.general && (
+              <div className="p-3 bg-red-500/10 border border-red-500 text-red-500 rounded flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errors.general}</span>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               {/* FIRST NAME */}
               <div>
@@ -126,11 +125,19 @@ export const SignupForm = ({
                 <input
                   type="text"
                   value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
+                  onChange={(e) => {
+                    setFirstName(e.target.value);
+                    if (errors.first_name || errors.firstName)
+                      setErrors((prev) => ({
+                        ...prev,
+                        first_name: null,
+                        firstName: null,
+                      }));
+                  }}
                   placeholder="ENTER FIRST NAME"
                   className={`w-full h-11 bg-brand-black border px-3 text-white outline-none transition-colors ${
                     errors.firstName || errors.first_name || errors.name
-                      ? "border-red-500"
+                      ? "border-red-500 bg-red-500/5"
                       : "border-brand-grey focus:border-brand-accent"
                   }`}
                 />
@@ -144,7 +151,6 @@ export const SignupForm = ({
                 )}
               </div>
 
-              {/* LAST NAME */}
               <div>
                 <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
                   LAST NAME
@@ -152,11 +158,19 @@ export const SignupForm = ({
                 <input
                   type="text"
                   value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
+                  onChange={(e) => {
+                    setLastName(e.target.value);
+                    if (errors.last_name || errors.lastName)
+                      setErrors((prev) => ({
+                        ...prev,
+                        last_name: null,
+                        lastName: null,
+                      }));
+                  }}
                   placeholder="ENTER LAST NAME"
                   className={`w-full h-11 bg-brand-black border px-3 text-white outline-none transition-colors ${
                     errors.lastName || errors.last_name
-                      ? "border-red-500"
+                      ? "border-red-500 bg-red-500/5"
                       : "border-brand-grey focus:border-brand-accent"
                   }`}
                 />
@@ -169,7 +183,6 @@ export const SignupForm = ({
               </div>
             </div>
 
-            {/* Email Address */}
             <div>
               <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
                 EMAIL ADDRESS
@@ -177,11 +190,15 @@ export const SignupForm = ({
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (errors.email)
+                    setErrors((prev) => ({ ...prev, email: null }));
+                }}
                 placeholder="ENTER EMAIL ADDRESS"
                 className={`w-full h-11 bg-brand-black border px-3 text-white outline-none transition-colors ${
                   errors.email
-                    ? "border-red-500"
+                    ? "border-red-500 bg-red-500/5"
                     : "border-brand-grey focus:border-brand-accent"
                 }`}
               />
@@ -193,7 +210,6 @@ export const SignupForm = ({
               )}
             </div>
 
-            {/* Preferences Row */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div>
                 <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
@@ -224,11 +240,15 @@ export const SignupForm = ({
                 <input
                   type="text"
                   value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
+                  onChange={(e) => {
+                    setPhone(e.target.value);
+                    if (errors.phone)
+                      setErrors((prev) => ({ ...prev, phone: null }));
+                  }}
                   placeholder="+1 (555) 000-0000"
                   className={`w-full h-11 bg-brand-black border px-3 text-white outline-none transition-colors ${
                     errors.phone
-                      ? "border-red-500"
+                      ? "border-red-500 bg-red-500/5"
                       : "border-brand-grey focus:border-brand-accent"
                   }`}
                 />
@@ -241,7 +261,6 @@ export const SignupForm = ({
               </div>
             </div>
 
-            {/* Address */}
             <div>
               <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
                 SHIPPING BASE ADDRESS
@@ -249,11 +268,15 @@ export const SignupForm = ({
               <input
                 type="text"
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  if (errors.address)
+                    setErrors((prev) => ({ ...prev, address: null }));
+                }}
                 placeholder="ENTER DELIVERY BASE"
                 className={`w-full h-11 bg-brand-black border px-3 text-white outline-none transition-colors ${
                   errors.address
-                    ? "border-red-500"
+                    ? "border-red-500 bg-red-500/5"
                     : "border-brand-grey focus:border-brand-accent"
                 }`}
               />
@@ -265,7 +288,6 @@ export const SignupForm = ({
               )}
             </div>
 
-            {/* Password Field */}
             <div>
               <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
                 PASSWORD
@@ -274,11 +296,15 @@ export const SignupForm = ({
                 <input
                   type={showPassword ? "text" : "password"}
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    if (errors.password)
+                      setErrors((prev) => ({ ...prev, password: null }));
+                  }}
                   placeholder="••••••••"
                   className={`w-full h-11 bg-brand-black border pl-3 pr-10 text-white outline-none transition-colors ${
                     errors.password
-                      ? "border-red-500"
+                      ? "border-red-500 bg-red-500/5"
                       : "border-brand-grey focus:border-brand-accent"
                   }`}
                 />
@@ -299,7 +325,6 @@ export const SignupForm = ({
               )}
             </div>
 
-            {/* Confirm Password Field */}
             <div>
               <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
                 CONFIRM PASSWORD
@@ -308,11 +333,15 @@ export const SignupForm = ({
                 <input
                   type={showConfirmPassword ? "text" : "password"}
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) => {
+                    setConfirmPassword(e.target.value);
+                    if (errors.confirmPassword)
+                      setErrors((prev) => ({ ...prev, confirmPassword: null }));
+                  }}
                   placeholder="••••••••"
                   className={`w-full h-11 bg-brand-black border pl-3 pr-10 text-white outline-none transition-colors ${
                     errors.confirmPassword
-                      ? "border-red-500"
+                      ? "border-red-500 bg-red-500/5"
                       : "border-brand-grey focus:border-brand-accent"
                   }`}
                 />
@@ -337,7 +366,6 @@ export const SignupForm = ({
               )}
             </div>
 
-            {/* Submit */}
             <div className="pt-2">
               <button
                 type="submit"
@@ -349,7 +377,6 @@ export const SignupForm = ({
               </button>
             </div>
 
-            {/* Divider */}
             <div className="relative flex py-2 items-center">
               <div className="flex-grow border-t border-brand-grey/25 text-white"></div>
               <span className="flex-shrink mx-4 text-[8px] text-brand-lightgrey/40 uppercase font-bold tracking-widest font-mono">
@@ -358,7 +385,6 @@ export const SignupForm = ({
               <div className="flex-grow border-t border-brand-grey/25 text-white"></div>
             </div>
 
-            {/* Social Oauth */}
             <div className="grid grid-cols-2 gap-5">
               <button
                 type="button"
@@ -380,10 +406,10 @@ export const SignupForm = ({
               </button>
             </div>
 
-            {/* Navigation Link */}
             <div className="text-center pt-2">
               <button
                 type="button"
+                onClick={onSwitchToLogin}
                 className="text-[10px] text-brand-accent hover:underline font-bold uppercase tracking-wider cursor-pointer"
               >
                 Already registered? Authenticate Client

@@ -91,7 +91,6 @@ export default function SocialLogin({ onAuthSuccess, children }) {
     },
   });
 
-  // ✅ FIXED: Standardized to safely accept an event or empty profile reference
   const handleFacebookLogin = (profileData) => {
     if (!window.FB) {
       alert(

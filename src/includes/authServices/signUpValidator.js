@@ -15,6 +15,14 @@ export default function signupValidationHelper(
     return /^(09|\+639)\d{9}$/.test(phoneNo);
   };
 
+  const passwordCriteria = {
+    minLength: 6,
+    uppercase: /[A-Z]/,
+    lowercase: /[a-z]/,
+    number: /[0-9]/,
+    special: /[!@#$%^&*(),.?":{}|<>]/,
+  };
+
   const newErrors = {};
 
   const cleanFirstName = String(first_name || "").trim();
@@ -26,7 +34,7 @@ export default function signupValidationHelper(
   const cleanConfirmPassword = String(confirmPassword || "").trim();
 
   if (!cleanFirstName) {
-    newErrors.first_name = "Please enter your given name";
+    newErrors.first_name = "Please enter your name";
   }
 
   if (!cleanLastName) {
@@ -40,9 +48,9 @@ export default function signupValidationHelper(
   }
 
   if (!cleanPhone) {
-    newErrors.phone = "Please enter your phone number";
+    newErrors.phone = "Please enter your number";
   } else if (!phoneRegex(cleanPhone)) {
-    newErrors.phone = "Please enter a valid phone Number";
+    newErrors.phone = "Please enter a valid number";
   }
 
   if (!cleanAddress) {
@@ -50,7 +58,17 @@ export default function signupValidationHelper(
   }
 
   if (!cleanPassword) {
-    newErrors.password = "Please create a password";
+    newErrors.password = "Please create a strong password";
+  } else if (cleanPassword.length < passwordCriteria.minLength) {
+    newErrors.password = `Password must at least be ${passwordCriteria.minLength} characters`;
+  } else if (!passwordCriteria.uppercase.test(cleanPassword)) {
+    newErrors.password = `Password must contain ${passwordCriteria.uppercase} characters`;
+  } else if (!passwordCriteria.lowercase.test(cleanPassword)) {
+    newErrors.password = `Password must contain ${passwordCriteria.lowercase} characters`;
+  } else if (!passwordCriteria.number.test(cleanPassword)) {
+    newErrors.password = `Password must contain ${passwordCriteria.number}`;
+  } else if (!passwordCriteria.special.test(cleanPassword)) {
+    newErrors.password = `Password must contain ${passwordCriteria.special} characters`;
   }
 
   if (!cleanConfirmPassword) {

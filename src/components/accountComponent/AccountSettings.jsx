@@ -1,40 +1,86 @@
-/**
- * AccountSettings Component
- * 
- * Manages user customization parameters, including default shoe size,
- * mobile contacts, and delivery addresses. Uses local tracking form indices.
- */
-
-import React, { useState } from "react";
-import { Save } from "lucide-react";
+import React, { useState, useEffect } from "react";
+import { Save, Loader2 } from "lucide-react";
 import { motion } from "motion/react";
 
-export const AccountSettings = ({
-  user,
-  setUser,
-  onTriggerNotification,
-}) => {
-  const [editingName, setEditingName] = useState(user.name || "");
-  const [editingPhone, setEditingPhone] = useState(user.phone || "");
-  const [editingAddress, setEditingAddress] = useState(user.address || "");
-  const [editingSize, setEditingSize] = useState(user.shoeSize || "US 10.5");
+import { accountDetails } from "../../includes/profileServices/accountCredentials";
+import { updateUser } from "../../includes/profileServices/updateCredentials";
+
+export const AccountSettings = ({ onTriggerNotification }) => {
+  const [formData, setFormData] = useState({
+    first_name: "",
+    last_name: "",
+    size: "US 10.5",
+    phone: "",
+    address: "",
+  });
+
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
 
-  const handleUpdateSettings = (e) => {
+  const loadProfile = async () => {
+    setIsLoading(true);
+    try {
+      const data = await accountDetails();
+      const userData = data?.user || data;
+
+      if (userData) {
+        setFormData({
+          first_name: userData.first_name || userData.firstName || "",
+          last_name: userData.last_name || userData.lastName || "",
+          size: userData.size || "US 10.5",
+          phone: userData.phone || "",
+          address: userData.address || "",
+        });
+      }
+    } catch (error) {
+      console.error("Failed to load user profile:", error);
+      onTriggerNotification?.("Could not load account details from database.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadProfile();
+  }, []);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+  };
+
+  const handleUpdateSettings = async (e) => {
     e.preventDefault();
     setIsSaving(true);
-    setTimeout(() => {
-      setUser(prev => ({
-        ...prev,
-        name: editingName,
-        phone: editingPhone,
-        address: editingAddress,
-        shoeSize: editingSize
-      }));
+
+    try {
+      await updateUser(formData);
+      await loadProfile();
+
+      onTriggerNotification?.(
+        "Account details successfully updated inside secure Sneaker Lab database.",
+      );
+    } catch (error) {
+      console.error("Failed to update profile:", error);
+      onTriggerNotification?.(
+        error.message || "Failed to update account settings.",
+      );
+    } finally {
       setIsSaving(false);
-      onTriggerNotification("Account details successfully updated inside secure Sneaker Lab database.");
-    }, 1000);
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="flex flex-col items-center justify-center py-16 text-brand-lightgrey/60 font-mono text-xs">
+        <Loader2 className="animate-spin mb-3 text-white" size={24} />
+        <span>FETCHING BACKEND DATA...</span>
+      </div>
+    );
+  }
 
   return (
     <motion.div
@@ -53,24 +99,49 @@ export const AccountSettings = ({
         </p>
       </div>
 
-      <form onSubmit={handleUpdateSettings} className="space-y-5 font-mono text-xs text-left">
+      <form
+        onSubmit={handleUpdateSettings}
+        className="space-y-5 font-mono text-xs text-left"
+      >
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div>
-            <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">CLIENT NAME</label>
+            <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
+              First Name
+            </label>
             <input
+              name="first_name"
               type="text"
-              required
-              value={editingName}
-              onChange={(e) => setEditingName(e.target.value)}
+              value={formData.first_name}
+              onChange={handleChange}
+              placeholder="FIRST NAME"
               className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
               style={{ borderRadius: "0px" }}
             />
           </div>
+
           <div>
-            <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">PREFERRED SNEAKER SIZE</label>
+            <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
+              Last Name
+            </label>
+            <input
+              name="last_name"
+              type="text"
+              value={formData.last_name}
+              onChange={handleChange}
+              placeholder="LAST NAME"
+              className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
+              style={{ borderRadius: "0px" }}
+            />
+          </div>
+
+          <div>
+            <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
+              PREFERRED SNEAKER SIZE
+            </label>
             <select
-              value={editingSize}
-              onChange={(e) => setEditingSize(e.target.value)}
+              name="size"
+              value={formData.size}
+              onChange={handleChange}
               className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none cursor-pointer"
               style={{ borderRadius: "0px" }}
             >
@@ -86,26 +157,32 @@ export const AccountSettings = ({
               <option value="US 13.0">US 13.0</option>
             </select>
           </div>
+
+          <div>
+            <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
+              MOBILE PHONE
+            </label>
+            <input
+              name="phone"
+              type="text"
+              value={formData.phone}
+              onChange={handleChange}
+              placeholder="+1 (555) 000-0000"
+              className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
+              style={{ borderRadius: "0px" }}
+            />
+          </div>
         </div>
 
         <div>
-          <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">MOBILE PHONE</label>
-          <input
-            type="text"
-            value={editingPhone}
-            onChange={(e) => setEditingPhone(e.target.value)}
-            placeholder="+1 (555) 000-0000"
-            className="w-full h-11 bg-brand-black border border-brand-grey focus:border-brand-accent px-3 text-white outline-none"
-            style={{ borderRadius: "0px" }}
-          />
-        </div>
-
-        <div>
-          <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">SHIPPING BASE STREET ADDRESS</label>
+          <label className="block text-[10px] uppercase text-brand-lightgrey/50 mb-1.5 font-bold">
+            SHIPPING BASE STREET ADDRESS
+          </label>
           <textarea
+            name="address"
             rows={3}
-            value={editingAddress}
-            onChange={(e) => setEditingAddress(e.target.value)}
+            value={formData.address}
+            onChange={handleChange}
             placeholder="ENTER SHIPPING DESTINATION BASE"
             className="w-full bg-brand-black border border-brand-grey focus:border-brand-accent p-3 text-white outline-none resize-none leading-relaxed"
             style={{ borderRadius: "0px" }}
@@ -116,7 +193,7 @@ export const AccountSettings = ({
           <button
             type="submit"
             disabled={isSaving}
-            className="w-full sm:w-auto px-8 h-12 bg-white text-black hover:bg-brand-accent hover:text-white transition-all cursor-pointer font-bold flex items-center justify-center gap-2"
+            className="w-full sm:w-auto px-8 h-12 bg-white text-black hover:bg-brand-accent hover:text-white transition-all cursor-pointer font-bold flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Save size={14} />
             {isSaving ? "SAVING LOGS..." : "SAVE DETAILS"}

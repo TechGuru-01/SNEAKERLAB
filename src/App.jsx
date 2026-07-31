@@ -1,12 +1,11 @@
 /**
  * App Scaffold Component
  *
- * Provides the main single-page routing state, user account global session indices,
- * active shopping cart items, layout components (Header, Footer, SplashScreen),
- * and client-facing feedback notifications.
+ * Handles single-page routing, server-side session authentication (via Express Session),
+ * global shopping cart state, and UI feedback notifications.
  */
 
-import React, { useState, useMemo, useEffect } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import { AnimatePresence } from "motion/react";
 import { PRODUCTS } from "./data";
 
@@ -39,7 +38,7 @@ export default function App() {
   // Session Hydration Loader
   const [isAuthenticating, setIsAuthenticating] = useState(true);
 
-  // User Profile, Orders and Wishlist state
+  // 💡 CLEAN USER STATE (Pure Server Session - No LocalStorage)
   const [user, setUser] = useState({
     isLoggedIn: false,
     name: "",
@@ -52,13 +51,14 @@ export default function App() {
     avatar: "",
     wishlist: [],
     orders: [],
+    raw: null,
   });
 
   // UI Interactive States
   const [isScrolled, setIsScrolled] = useState(false);
   const [notification, setNotification] = useState(null);
   const [showSplash, setShowSplash] = useState(true);
-  const [searchQuery, setSearchQuery] = useState(""); // starts as clean empty
+  const [searchQuery, setSearchQuery] = useState("");
 
   // Filter State (Collections Page)
   const [filters, setFilters] = useState({
@@ -70,58 +70,64 @@ export default function App() {
     sortBy: "NEWEST FIRST",
   });
 
-  // SESSION HANDLER: Re-authenticate user profile on page refresh
+  // SESSION HANDLER: Direct query sa Express Session Table via `/api/auth/me`
   useEffect(() => {
     const checkPersistedSession = async () => {
-      const savedToken = localStorage.getItem("token");
-
-      if (!savedToken) {
-        setIsAuthenticating(false);
-        return;
-      }
-
       try {
-        // Exchange saved token for complete authenticated profile data
         const response = await fetch("http://localhost:5000/api/auth/me", {
           method: "GET",
           headers: {
-            Authorization: `Bearer ${savedToken}`,
             "Content-Type": "application/json",
           },
+          credentials: "include", // Hugutin ang session cookie
         });
 
         if (response.ok) {
           const backendData = await response.json();
+          const fetchedUser = backendData.user || backendData;
 
           setUser({
             isLoggedIn: true,
-            name: backendData.user?.name || backendData.name || "Elite Client",
-            email: backendData.user?.email || backendData.email || "",
-            shoeSize: backendData.user?.shoeSize || "US 10.5",
-            phone: backendData.user?.phone || "",
-            address: backendData.user?.address || "",
+            name: fetchedUser.first_name
+              ? `${fetchedUser.first_name} ${fetchedUser.last_name || ""}`.trim()
+              : fetchedUser.name || "Elite Client",
+            email: fetchedUser.email || "",
+            shoeSize: fetchedUser.shoeSize || "US 10.5",
+            phone: fetchedUser.phone || "",
+            address: fetchedUser.address || "",
             membershipLevel:
-              backendData.user?.membershipLevel || "SNEAKER LAB ELITE LEVEL 1",
-            joinedDate: backendData.user?.joinedDate || "CLIENT MEMBER",
+              fetchedUser.membershipLevel || "SNEAKER LAB ELITE LEVEL 1",
+            joinedDate:
+              fetchedUser.created_at ||
+              fetchedUser.joinedDate ||
+              "CLIENT MEMBER",
             avatar:
-              backendData.user?.avatar ||
+              fetchedUser.avatar ||
               "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80",
-            wishlist: backendData.user?.wishlist || [],
-            orders: backendData.user?.orders || [],
+            wishlist: fetchedUser.wishlist || [],
+            orders: fetchedUser.orders || [],
+            raw: fetchedUser,
           });
         } else {
-          // Token expired or invalid -> clear bad local session tokens
-          localStorage.removeItem("token");
-          localStorage.removeItem("userRole");
+          // Walang valid active session sa session table
+          setUser((prev) => ({ ...prev, isLoggedIn: false }));
         }
       } catch (error) {
-        console.error("Session verification pipeline crashed:", error);
+        console.warn("Session background verification error:", error);
       } finally {
         setIsAuthenticating(false);
       }
     };
 
     checkPersistedSession();
+  }, []);
+
+  const triggerNotification = useCallback((message) => {
+    setNotification(message);
+    const timer = setTimeout(() => {
+      setNotification(null);
+    }, 4000);
+    return () => clearTimeout(timer);
   }, []);
 
   const toggleWishlist = (product) => {
@@ -138,6 +144,8 @@ export default function App() {
       nextWishlist = [...user.wishlist, product.id];
       triggerNotification(`Saved ${product.name} inside your favourites.`);
     }
+
+    // Direct State Update (Dapat may backend endpoint din ito pagnaka-integrate na)
     setUser((prev) => ({ ...prev, wishlist: nextWishlist }));
   };
 
@@ -158,7 +166,7 @@ export default function App() {
     }));
   };
 
-  // Track scroll position for sticky background effect
+  // Track scroll position
   useEffect(() => {
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 40);
@@ -167,19 +175,11 @@ export default function App() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Show dynamic self-clearing toast alerts
-  const triggerNotification = (message) => {
-    setNotification(message);
-    setTimeout(() => {
-      setNotification(null);
-    }, 4000);
-  };
-
   // Switch to PDP helper
   const navigateToPdp = (id) => {
     setSelectedProductId(id);
     setActivePage("pdp");
-    window.scrollTo({ top: 0, behavior: "instant" });
+    window.scrollTo(0, 0);
   };
 
   // Cart operations
@@ -228,14 +228,10 @@ export default function App() {
     return cart.reduce((acc, item) => acc + item.quantity, 0);
   }, [cart]);
 
-  // FIX: Changed crash-causing searchQuery("") function invocation to the correct state setter hook method
-  useEffect(() => {
-    if (searchQuery === " ") {
-      setSearchQuery("");
-    }
-  }, [searchQuery]);
+  const handleSearchChange = (query) => {
+    setSearchQuery(query.trimStart());
+  };
 
-  // Optional placeholder layout while verifying session token on initial mount
   if (isAuthenticating) {
     return (
       <div className="min-h-screen bg-brand-black flex items-center justify-center font-mono text-xs tracking-widest text-brand-lightgrey/40">
@@ -262,7 +258,7 @@ export default function App() {
         filters={filters}
         setFilters={setFilters}
         searchQuery={searchQuery}
-        setSearchQuery={setSearchQuery}
+        setSearchQuery={handleSearchChange}
         isScrolled={isScrolled}
         cartCount={cartCount}
         onTriggerNotification={triggerNotification}
@@ -274,7 +270,6 @@ export default function App() {
       {/* Main Container Content */}
       <main className="flex-grow">
         <AnimatePresence mode="wait">
-          {/* State Page 1: HOME LANDING PAGE */}
           {activePage === "home" && (
             <Home
               navigateToPdp={navigateToPdp}
@@ -284,19 +279,17 @@ export default function App() {
             />
           )}
 
-          {/* State Page 2: COLLECTIONS LISTING CATALOG */}
           {activePage === "collections" && (
             <Collections
               filters={filters}
               setFilters={setFilters}
               searchQuery={searchQuery}
-              setSearchQuery={setSearchQuery}
+              setSearchQuery={handleSearchChange}
               navigateToPdp={navigateToPdp}
               onTriggerNotification={triggerNotification}
             />
           )}
 
-          {/* State Page 3: PRODUCT DETAIL PAGE (PDP) */}
           {activePage === "pdp" && (
             <ProductDetail
               selectedProductId={selectedProductId}
@@ -311,7 +304,6 @@ export default function App() {
             />
           )}
 
-          {/* State Page 4: SHOPPING CART OVERVIEW */}
           {activePage === "cart" && (
             <Cart
               cart={cart}
@@ -327,7 +319,6 @@ export default function App() {
             />
           )}
 
-          {/* State Page 5: CLIENT PORTAL / ACCOUNT VIEW */}
           {activePage === "account" && (
             <Account
               user={user}

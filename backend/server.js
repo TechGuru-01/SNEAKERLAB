@@ -6,6 +6,7 @@ import express from "express";
 import { rateLimit } from "express-rate-limit";
 import pool from "./db.js";
 import authRoutes from "./routes/authRoutes.js";
+import profileRouter from "./routes/profileRoutes.js";
 import path from "path";
 import { fileURLToPath } from "url";
 import { expressjwt } from "express-jwt";
@@ -56,7 +57,7 @@ app.use(
     resave: false, // PREVENTS THE SESSION FROM BEING SAVED BACK TO THE STORE IF UNMODIFIED.
     saveUninitialized: false, // PREVENTS EMPTY SESSIONS FROM BEING SAVED TO THE DATABASE.
     cookie: {
-      maxAge: 1000 * 60 * 60, // SESSION LIFETIME DURATION SET TO EXACTLY 1 HOUR (IN MILLISECONDS).
+      maxAge: 1000 * 60 * 60 * 24 * 7, // SESSION LIFETIME DURATION SET TO EXACTLY 1 HOUR (IN MILLISECONDS).
       httpOnly: true, // MITIGATES XSS ATTACKS BY PREVENTING CLIENT-SIDE JAVASCRIPT ACCESS.
       secure: false, // DISABLES HTTPS FOR LOCAL TESTING. MUST BE TRUE IN PRODUCTION WITH SSL.
       sameSite: "lax", // BALANCES USER CONVENIENCE AND CSRF PROTECTION FOR NAVIGATION.
@@ -74,10 +75,11 @@ app.use(appLimiter); // ACTIVATES THE 200-REQUEST SECURITY WALL ACROSS ALL SYSTE
 // STRICT APPLICATION RATE LIMITER TARGETING ALL SENSITIVE AUTHENTICATION REQUEST PATHS.
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // TRACKING WINDOW OF 15 MINUTES APPLIED TO SECURITY CREDENTIAL VALIDATION.
-  limit: 1000, // RESTRICTS USERS TO 20 ATTEMPTS TO NEUTRALIZE AUTOMATED BRUTE-FORCE PASSWORD ATTACKS.
+  limit: 100000, // RESTRICTS USERS TO 20 ATTEMPTS TO NEUTRALIZE AUTOMATED BRUTE-FORCE PASSWORD ATTACKS.
   message: "Too many requests, please try again later.", // ERROR RESPONSE DELIVERED TO CLIENT ONCE AUTH LIMIT IS HIT.
 });
 app.use("/api/auth", authLimiter, authRoutes); // DEPLOYS THE HARDENED LIMITER DIRECTLY ONTO THE GATEWAY ROUTES.
+app.use("/api/auth", profileRouter);
 
 // CATCH 404 ERRORS.
 app.use((req, res) => {
